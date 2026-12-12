@@ -37,8 +37,6 @@ vmloom is an **early release**: the interface may still change before 1.0. Only 
 
 Requires Python 3.12+ and VirtualBox or VMware Workstation/Player for the supported v0.1.0 experience.
 
-Requires Python 3.12 or newer and VirtualBox or VMware Workstation/Player for the supported v0.1.0 experience.
-
 ```bash
 git clone https://github.com/fkmott/vmloom.git
 cd vmloom
