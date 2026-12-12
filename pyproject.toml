@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "vmloom"
+version = "0.1.0"
+description = "MCP server for controlled AI access to VMs; VirtualBox and VMware supported."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "FKMOTT" }]
+keywords = ["mcp", "virtualization", "virtualbox", "vmware", "libvirt", "hyper-v", "proxmox", "ai-agents", "code-mode"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Intended Audience :: System Administrators",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: System :: Systems Administration",
+  "Topic :: System :: Emulators",
+]
+dependencies = [
+  "fastmcp[code-mode]==4.2.5",   # Code Mode est experimental : version epinglee
+  "typer>=0.12",
+  "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "build", "packaging"]
+
+[project.scripts]
+vmloom = "vmloom.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vmloom"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
