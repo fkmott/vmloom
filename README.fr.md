@@ -1,0 +1,98 @@
+# vmloom
+
+**Un serveur MCP de virtualisation conçu pour des agents IA qui doivent rester sous contrôle.**
+
+[English](README.md) · [Documentation](docs/fr/demarrage.md) · [Sécurité](SECURITY.md) · [Journal des changements](CHANGELOG.md)
+
+[![CI](https://github.com/fkmott/vmloom/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fkmott/vmloom/actions/workflows/ci.yml)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/)
+[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
+
+vmloom permet à un assistant IA (ou à vous, en ligne de commande) d'inspecter et de piloter des machines virtuelles par une interface unique — avec des permissions que l'IA ne peut pas relever seule, un journal d'audit complet, et des résultats jamais annoncés comme réussis tant que le nouvel état n'a pas été relu.
+
+**Périmètre pris en charge en v0.1.0 : VirtualBox et VMware Workstation/Player.** Les adaptateurs libvirt/QEMU, Hyper-V et Proxmox VE sont expérimentaux ; cette version ne garantit ni leur compatibilité ni leur aptitude à la production.
+
+## Pourquoi vmloom
+
+- **Code Mode.** L'IA ne voit que trois méta-outils (`search`, `get_schema`, `execute`) et écrit un court script qui enchaîne des outils typés (`vm_list`, `vm_start`, `snapshot_take`, `vm_health`, …). Moins de jetons, moins d'allers-retours, un seul endroit pour appliquer les règles.
+- **Sûr par défaut.** Trois modes : `read` (défaut) < `exec` < `full`. Le plafond ne se relève que par un humain, dans un terminal, avec une confirmation tapée. Listes blanches et plafonds par VM, limite de modifications par minute, simulation (`--dry-run`) et journal d'audit.
+- **Résultats honnêtes.** Chaque action renvoie `verified`, `completed_unverified` ou `planned`. vmloom n'annonce pas un succès qu'il n'a pas confirmé.
+- **Problèmes expliqués.** Contrôles de santé (fichiers manquants, état anormal, verrous, espace disque, snapshots oubliés, VM disparues) avec preuve et niveau de confiance ; 26 erreurs connues des hyperviseurs expliquées en clair (`VML-E001` … `VML-E026`).
+- **Bilingue.** La ligne de commande et les messages existent en français et en anglais. Les noms d'outils MCP restent en anglais : c'est le contrat stable avec l'IA.
+- **Vérifié sur de vraies machines.** Un kit collecte les sorties des outils éditeurs et peut lancer un scénario facultatif sur sa propre VM jetable ; `vmloom validate --live` contrôle vmloom sur de vrais hyperviseurs et produit des rapports anonymisés.
+
+## Périmètre v0.1.0
+
+vmloom est une **première version** : l'interface peut encore évoluer avant la 1.0. Seuls les deux premiers hyperviseurs sont pris en charge en v0.1.0. Les adaptateurs expérimentaux sont indiqués en toute transparence, sans promesse de compatibilité en production.
+
+| Hyperviseur | Outil | Statut v0.1.0 |
+|---|---|---|
+| VirtualBox | `VBoxManage` | **Pris en charge et vérifié** sous Windows 11 : cycle de vie complet, y compris l'état *aborted* |
+| VMware Workstation / Player | `vmrun` | **Pris en charge et vérifié** sous Windows 11. Limites : `vmrun` ne détecte pas *en pause* et ne confirme pas une restauration de snapshot |
+| libvirt / QEMU | `virsh` | Expérimental ; partiellement vérifié sous Linux, validation live non exécutée |
+| Hyper-V | PowerShell | Expérimental ; partiellement vérifié sous Windows 11 Pro, validation live non exécutée |
+| Proxmox VE | API REST (jeton) | Expérimental ; non vérifié sur un vrai serveur |
+
+## Installation
+
+Python 3.12+ et VirtualBox ou VMware Workstation/Player sont requis pour l'expérience prise en charge en v0.1.0.
+
+Python 3.12 ou plus récent et VirtualBox ou VMware Workstation/Player sont requis pour l'expérience prise en charge en v0.1.0.
+
+```bash
+git clone https://github.com/fkmott/vmloom.git
+cd vmloom
+python -m pip install .             # depuis le dépôt cloné ; le paquet n'est pas encore publié sur PyPI
+python -m vmloom installer          # détecte les hyperviseurs, choisit les VM visibles, fixe le plafond, fait un auto-test
+python -m vmloom diagnostic         # vérifie l'installation
+```
+
+> Sur un PC Windows avec contrôle d'application (Smart App Control), le lanceur non signé `vmloom.exe` peut être bloqué. Utilisez `python -m vmloom …`.
+
+## Démarrage rapide
+
+```bash
+python -m vmloom lister --provider virtualbox  # choisir explicitement un hyperviseur pris en charge
+python -m vmloom infos "virtualbox:Ma VM"
+python -m vmloom demarrer "virtualbox:Ma VM" --dry-run  # montre la commande exacte, n'exécute rien
+python -m vmloom sante
+python -m vmloom client add --target vscode    # connecte votre outil d'IA (voir docs/clients.md)
+```
+
+Demandez ensuite à votre assistant : *« Liste mes VM et dis-moi lesquelles semblent en mauvais état. »*
+
+## Connecter un outil d'IA
+
+Une commande écrit l'entrée MCP sans toucher au reste du fichier (une sauvegarde datée est conservée) :
+
+| Outil | Commande |
+|---|---|
+| VS Code / Copilot | `vmloom client add --target vscode` |
+| Claude Code | `vmloom client add --target portable`, ou `claude mcp add` |
+| Claude Desktop | `vmloom client add --target claude-desktop` |
+| Cursor | `vmloom client add --target cursor` |
+| Gemini CLI | `vmloom client add --target gemini` |
+| Codex | `vmloom client add --target codex` |
+
+Détails, portées et réserves : [`docs/clients.md`](docs/clients.md).
+
+## Permissions en bref
+
+| Mode | Autorisé |
+|---|---|
+| `read` (défaut) | lister, inspecter, lire les snapshots, santé, journaux |
+| `exec` | + démarrer, arrêt propre, pause/reprise, snapshots ; arrêt brutal avec `force` |
+| `full` | + opérations destructrices (restauration/suppression de snapshot, confirmation tapée obligatoire) |
+
+`mode:` dans la configuration est un **plafond**. `VMLOOM_MODE` et `--mode` peuvent seulement le baisser. Modèle complet et limites honnêtes : [`SECURITY.md`](SECURITY.md).
+
+## Documentation
+
+- [Démarrage](docs/fr/demarrage.md)
+- [Valider vmloom sur vos machines](docs/fr/validation.md) — validation v0.1.0 limitée à VirtualBox et VMware
+- [Brancher des outils d'IA](docs/clients.md) · [Hyperviseurs](docs/hypervisors.md) · [Code Mode](docs/code-mode.md) (en anglais)
+- [Sécurité](SECURITY.md) · [Feuille de route](ROADMAP.md) · [Contribuer](CONTRIBUTING.md)
+
+## Licence
+
+Apache License 2.0 — voir [`LICENSE`](LICENSE) et [`NOTICE`](NOTICE).
