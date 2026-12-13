@@ -1,21 +1,21 @@
-"""Interpréteur de scripts intégré : Code Mode SANS programme externe.
+"""Built-in script interpreter for Code Mode, with no external executable.
 
-Pourquoi : le bac à sable par défaut (Monty) lance `monty.exe`, que certaines stratégies de contrôle
-d'application Windows (Smart App Control, WDAC) bloquent. Ici, le script de l'IA n'est JAMAIS passé à
-exec()/eval() : on parcourt son arbre syntaxique et on n'exécute que ce qui est explicitement autorisé.
+The default sandbox (Monty) launches `monty.exe`, which some Windows application control policies
+(Smart App Control, WDAC) block. AI scripts are NEVER passed to `exec()` or `eval()` here: the syntax
+tree is walked and only explicitly allowed operations are executed.
 
-Ce qui est autorisé : variables, nombres/chaînes/listes/dicts/tuples/ensembles, if/for/while/try-except/raise,
-compréhensions, f-strings, lambdas, `await call_tool(...)`, et une liste blanche de fonctions et de méthodes.
-Interdit : import, def/class, with, accès aux attributs (sauf appels de méthodes en liste blanche), noms en `__`.
-Limites : nombre d'étapes, durée (hors temps d'attente des outils), tailles de chaînes et valeurs composites, ranges.
-Cet interpréteur est du code récent : Monty reste préféré quand il fonctionne (sandbox: auto).
+Allowed: variables, numbers/strings/lists/dicts/tuples/sets, if/for/while/try-except/raise, comprehensions,
+f-strings, lambdas, `await call_tool(...)`, and allowlisted functions and methods.
+Forbidden: imports, def/class, with, attribute access (except allowlisted method calls), and names containing `__`.
+Limits: step count, duration (excluding tool wait time), string and composite-value sizes, and ranges.
+This interpreter is relatively new; Monty remains preferred when it works (`sandbox: auto`).
 """
 from __future__ import annotations
 import ast, asyncio, operator, time
 from typing import Any, Callable
 
 MAX_STEPS = 300_000
-MAX_SECONDS = 30.0          # hors temps passé dans les outils
+MAX_SECONDS = 30.0          # Excludes time spent waiting for tools.
 MAX_ITEMS = 100_000
 MAX_STR = 1_000_000
 MAX_RANGE = 100_000
@@ -24,11 +24,11 @@ MAX_CODE = 100_000
 
 
 class ScriptError(Exception):
-    """Erreur du script (syntaxe, nom inconnu, fonctionnalité non supportée...). Rattrapable par `except Exception`."""
+    """Script error (syntax, unknown name, unsupported feature, etc.), catchable with `except Exception`."""
 
 
 class _Limit(BaseException):
-    """Limite de ressources : jamais rattrapable par le script."""
+    """Resource limit; scripts must never be able to catch it."""
 
 
 class _Return(BaseException):
@@ -41,7 +41,7 @@ class _Continue(BaseException): ...
 
 
 class _Pending:
-    """Résultat d'un appel d'outil pas encore attendu (`await` requis)."""
+    """Result of a tool call that has not been awaited yet (`await` is required)."""
     __slots__ = ("coro",)
 
     def __init__(self, coro):
@@ -101,7 +101,7 @@ _CMPOPS = {ast.Eq: operator.eq, ast.NotEq: operator.ne, ast.Lt: operator.lt, ast
 
 
 def _plain(v: Any, depth: int = 0) -> Any:
-    """Convertit en types JSON simples (jamais d'objet arbitraire dans le script)."""
+    """Convert to simple JSON types; never pass arbitrary objects into the script."""
     if depth > 30:
         return str(v)
     if v is None or isinstance(v, (bool, int, float, str)):
@@ -128,7 +128,7 @@ class _Interp:
         self._exc_stack: list[BaseException] = []
         self.pending: list[_Pending] = []
 
-    # ---- limites ---------------------------------------------------------------
+    # ---- limits ----------------------------------------------------------------
     async def tick(self) -> None:
         self.steps += 1
         if self.steps > self.max_steps:
@@ -136,7 +136,7 @@ class _Interp:
         if self.steps % 400 == 0:
             if time.monotonic() - self.start - self.host_time > self.max_seconds:
                 raise _Limit(f"time limit exceeded ({self.max_seconds}s of script time)")
-            await asyncio.sleep(0)          # laisse l'annulation / le timeout agir
+            await asyncio.sleep(0)          # Allow cancellation and timeout handling.
 
     @staticmethod
     def guard(v):
@@ -147,7 +147,7 @@ class _Interp:
             raise _Limit("value too large")
         return v
 
-    # ---- exécution ---------------------------------------------------------------
+    # ---- execution ---------------------------------------------------------------
     async def run_module(self, body: list[ast.stmt], env: _Env):
         last = None
         try:
@@ -231,11 +231,11 @@ class _Interp:
         try:
             try:
                 await self.block(n.body, env)
-            except Exception as exc:                      # _Limit/_Return/... sont des BaseException : jamais ici
+            except Exception as exc:                      # These BaseException control signals are not caught here.
                 for h in n.handlers:
                     if await self.handler_matches(h, exc, env):
                         if h.name:
-                            env.vars[h.name] = str(exc)   # `e` = message (chaîne)
+                            env.vars[h.name] = str(exc)   # `e` is the message string.
                         self._exc_stack.append(exc)
                         try:
                             await self.block(h.body, env)
@@ -547,7 +547,7 @@ class _Interp:
     async def key_func(self, key):
         if key is None:
             return None
-        return lambda v: v   # remplacé par évaluation asynchrone dans keys()
+        return lambda v: v   # Replaced by asynchronous evaluation in keys().
 
     async def keys(self, items: list, key) -> list:
         if key is None:
@@ -638,7 +638,7 @@ class _TypeRef:
 
 
 class BuiltinSandboxProvider:
-    """Implémente l'interface SandboxProvider de FastMCP (run(code, inputs=..., external_functions=...))."""
+    """Implement FastMCP's SandboxProvider interface (run(code, inputs=..., external_functions=...))."""
 
     name = "builtin"
 
@@ -669,7 +669,7 @@ class BuiltinSandboxProvider:
         except RecursionError:
             raise ScriptError("expression nested too deeply") from None
         finally:
-            for p in interp.pending:            # appels jamais attendus : on les ferme proprement
+            for p in interp.pending:            # Close coroutine calls that are never awaited.
                 if p.coro is not None:
                     p.coro.close()
         if isinstance(result, (_Pending, _Lambda, _Builtin, _ExtRef, _TypeRef)):

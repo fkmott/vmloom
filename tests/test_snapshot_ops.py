@@ -1,4 +1,4 @@
-"""Snapshots destructifs (niveau full) : restaurer / supprimer, confirmation par nom exact, vérification honnête."""
+"""Destructive snapshots (full mode): restore/delete, exact-name confirmation, and honest verification."""
 import asyncio, pytest
 from conftest import VBOX_ONLY, make_service
 from vmloom.errors import NotFoundError, NotSupportedError, PolicyError, StateError, VmloomError
@@ -11,7 +11,7 @@ def run(c):
 
 
 class SnapVBox:
-    """Faux VBoxManage avec snapshots : restaurer déplace le snapshot courant (*), supprimer le retire."""
+    """Fake VBoxManage snapshots: restore moves the current snapshot (*), and delete removes it."""
 
     def __init__(self, state="poweroff", restore_works=True):
         self.state, self.snaps, self.cur, self.calls = state, ["base", "before-upgrade"], "before-upgrade", []
@@ -88,7 +88,7 @@ def test_delete_is_verified_by_absence_and_exact_name():
 def test_unknown_snapshot_is_refused_before_any_change():
     f = SnapVBox()
     with pytest.raises(NotFoundError):
-        run(svc(f).snapshot_delete("web", "bas", confirm="web"))         # le nom doit être EXACT (pas « contient »)
+        run(svc(f).snapshot_delete("web", "bas", confirm="web"))         # Require the exact name, not a substring.
     assert f.mutating == []
 
 

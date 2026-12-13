@@ -13,9 +13,9 @@ class VM:
     cpus: int | None = None
     adapters: list[dict] = field(default_factory=list)
     disks: list[str] = field(default_factory=list)
-    files: list[str] = field(default_factory=list)   # config + disques locaux (pour les contrôles de santé)
+    files: list[str] = field(default_factory=list)   # Config and local disks, used for health checks.
     log_file: str | None = None
-    local: bool = True                                # False = hôte distant (fichiers non vérifiables)
+    local: bool = True                                # False for a remote host whose files cannot be checked.
 
     def to_dict(self) -> dict:
         return asdict(self)

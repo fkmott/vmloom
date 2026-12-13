@@ -1,4 +1,4 @@
-"""Registre des providers. Ajouter un hyperviseur = une classe + une ligne ici."""
+"""Provider registry. Add a hypervisor by adding a class and one line here."""
 from .base import Provider
 from .virtualbox import VirtualBoxProvider
 from .hyperv import HyperVProvider

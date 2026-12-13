@@ -46,16 +46,16 @@ def test_start_exec_mode(fake):
 def test_dry_run_runs_reads_but_not_mutations(fake):
     res = run(make_service(fake, "exec").vm_start("ubuntu-a", dry_run=True))
     assert res["dry_run"] and res["would_run"] == ["VBoxManage startvm ubuntu-a --type headless"]
-    assert fake.mutating == []                     # rien d'exécuté
-    assert any(c.args[0] == "showvminfo" for c in fake.calls)  # la lecture, elle, est réelle
+    assert fake.mutating == []                     # Nothing was executed.
+    assert any(c.args[0] == "showvminfo" for c in fake.calls)  # Reads are real.
 
 
 def test_state_rules(fake):
     s = make_service(fake, "exec")
     with pytest.raises(StateError):
-        run(s.vm_shutdown("ubuntu-a"))             # éteinte : pas d'arrêt propre
+        run(s.vm_shutdown("ubuntu-a"))             # Powered off: graceful shutdown is not applicable.
     with pytest.raises(StateError):
-        run(s.snapshot_take("debian-a", "x"))      # snapshot exige VM éteinte
+        run(s.snapshot_take("debian-a", "x"))      # Snapshot requires a powered-off VM.
 
 
 def test_poweroff_needs_force(fake):

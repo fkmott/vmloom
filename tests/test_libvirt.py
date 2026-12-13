@@ -36,7 +36,7 @@ class FakeVirsh:
         self.calls.append(cmd)
         if self.fail:
             raise ExecError("exec_failed", code=1, detail=self.fail)
-        a = cmd.args[2:]                               # après -c URI
+        a = cmd.args[2:]                               # After the -c URI arguments.
         if a[0] == "list":
             return Result("\n".join(self.vms) + "\n")
         name = a[1] if len(a) > 1 else None
@@ -114,15 +114,15 @@ def test_commands_are_built_with_uri_and_c_locale():
         "virsh -c qemu:///system destroy web", "virsh -c qemu:///system suspend web",
         "virsh -c qemu:///system resume frozen", "virsh -c qemu:///system managedsave web",
         "virsh -c qemu:///system snapshot-create-as web avant-maj"]
-    assert all(dict(c.env).get("LC_ALL") == "C" for c in f.calls)       # sorties toujours analysables
+    assert all(dict(c.env).get("LC_ALL") == "C" for c in f.calls)       # Output remains parseable.
 
 
 def test_state_rules_and_unknown_vm():
     s = svc(FakeVirsh())
     with pytest.raises(StateError):
-        run(s.vm_start("web"))                  # déjà en marche
+        run(s.vm_start("web"))                  # Already running.
     with pytest.raises(StateError):
-        run(s.vm_shutdown("db"))                # éteinte
+        run(s.vm_shutdown("db"))                # Powered off.
     with pytest.raises(NotFoundError):
         run(s.vm_info("ghost"))
 
@@ -144,8 +144,8 @@ def test_dry_run_and_remote_uri_hides_local_files():
     assert v["local"] is False and v["files"] == [] and v["log_file"] is None
 
 
-# ---- VRAI virsh (pilote de test intégré de libvirt) : valide le contrat réel de la CLI ----------
-real = pytest.mark.skipif(not shutil.which("virsh"), reason="virsh non installé")
+# ---- Real virsh (libvirt test driver): validates the actual CLI contract -------------------------
+real = pytest.mark.skipif(not shutil.which("virsh"), reason="virsh not installed")
 
 
 @real
@@ -163,7 +163,7 @@ def test_real_virsh_test_driver_read_paths():
     with pytest.raises(NotFoundError):
         run(s.vm_info("does-not-exist"))
     with pytest.raises(StateError):
-        run(s.vm_start("test"))                                     # le domaine de test tourne déjà
+        run(s.vm_start("test"))                                     # The test domain is already running.
     plan = run(s.vm_shutdown("test", dry_run=True))
     assert plan["would_run"][0].endswith("shutdown test")
 

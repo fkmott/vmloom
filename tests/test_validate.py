@@ -12,7 +12,7 @@ G1, G2, G3 = ("11111111-2222-3333-4444-555555555555", "aaaaaaaa-bbbb-cccc-dddd-e
 
 
 class StatefulVBox:
-    """Faux VBoxManage avec état : démarrer/pause/arrêt modifient vraiment l'état."""
+    """Stateful fake VBoxManage: start, pause, and stop really change the state."""
 
     def __init__(self, graceful=True, with_test_vm=True, guest_ip=False):
         self.guest_ip = guest_ip
@@ -110,7 +110,7 @@ def test_active_forces_poweroff_when_graceful_stop_fails(tmp_path):
 def test_active_needs_confirmation(tmp_path):
     fake = StatefulVBox()
     go(tmp_path, fake, active=True, yes=False, interactive=False)
-    assert fake.mutating == []                                      # pas de confirmation => rien n'est fait
+    assert fake.mutating == []                                      # Without confirmation, nothing is done.
 
 
 def test_active_without_test_vm_is_skipped(tmp_path):
@@ -153,5 +153,5 @@ def test_active_notes_guest_not_ready_and_retries_acpi_once(tmp_path):
     st = _steps(root)
     assert st["guest_ready"]["status"] == "warn" and "not ready" in st["guest_ready"]["detail"]
     assert st["wait_poweroff"]["status"] == "warn" and "had not signalled" in st["wait_poweroff"]["detail"]
-    assert sum(1 for c in fake.mutating if "acpipowerbutton" in c) == 2      # envoyé, puis renvoyé une seule fois
+    assert sum(1 for c in fake.mutating if "acpipowerbutton" in c) == 2      # Sent once, then retried once.
     assert st["poweroff_force"]["status"] == "ok"

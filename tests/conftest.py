@@ -14,7 +14,7 @@ VM_LIST = '"ubuntu-a" {11111111-aaaa}\n"debian-a" {22222222-bbbb}\n"prod-db" {33
 
 
 class FakeExecutor:
-    """Faux VBoxManage + faux vmrun."""
+    """Fake VBoxManage and fake vmrun."""
 
     def __init__(self, vmware_running=(), fail_vmrun=False):
         self.calls = []
@@ -56,7 +56,7 @@ def fake():
 
 
 def make_service(fake, mode="read", providers=None, source="mcp", tty=False, clock=None, **kw):
-    kw.setdefault("verify_timeout_s", 0)      # tests : une seule lecture, pas d'attente
+    kw.setdefault("verify_timeout_s", 0)      # Tests use one read and do not wait.
     cfg = Config(mode=mode, providers=providers or VBOX_ONLY, audit_log=kw.pop("audit_log", None), **kw)
     extra = {"clock": clock} if clock else {}
     return Service(cfg, fake, source=source, tty=tty, **extra)

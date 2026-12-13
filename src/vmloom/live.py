@@ -1,10 +1,10 @@
-"""`vmloom validate --live` : vérifie vmloom sur une VM temporaire créée pour l'occasion.
+"""`vmloom validate --live`: test vmloom on a temporary VM created for this run.
 
-La VM (`vmloom-live-<hex>`, sans disque, quelques Mo) est créée avec l'outil de l'hyperviseur puis pilotée par les
-fonctions de vmloom (Service). Le test vérifie les opérations VM et les refus de sécurité.
+The VM (`vmloom-live-<hex>`, diskless and a few MB) is created with the hypervisor's own tool and controlled through
+vmloom's service layer. The test exercises VM operations and safety refusals.
 
-Une seule VM est visée par son nom exact et supprimée dans un bloc `finally`. L'état « aborted » (VirtualBox seulement)
-est provoqué en arrêtant le processus dont la ligne de commande contient le nom temporaire.
+Only one VM is targeted by its exact name and it is deleted in a `finally` block. The `aborted` state (VirtualBox only)
+is induced by stopping the process whose command line contains the temporary VM name.
 """
 from __future__ import annotations
 import asyncio, glob, secrets, shutil, sys, tempfile, time
@@ -23,15 +23,15 @@ IS_WIN = sys.platform.startswith("win")
 
 
 class _Throwaway:
-    """Une VM jetable : création et suppression avec les outils de l'éditeur (vmloom ne crée ni ne détruit de VM)."""
+    """A disposable VM created and deleted with the provider's tools (vmloom itself does not create or delete VMs)."""
     provider = ""
 
     def __init__(self, rec, prov, name: str):
         self.rec, self.prov, self.name = rec, prov, name
-        self.cfg: dict = {}                    # options de provider à imposer (ex. vm_dirs de VMware)
+        self.cfg: dict = {}                    # Provider options to override (e.g. VMware vm_dirs).
 
     async def raw(self, bin_: str, *args: str, timeout: float = 60.0):
-        """Commande de l'éditeur ; ne lève jamais (un échec = returncode 1), pour que le nettoyage aille toujours au bout."""
+        """Run a provider command without raising (failure returns code 1) so cleanup can always continue."""
         try:
             return await self.rec.run(Command(bin_, tuple(args), timeout=timeout, mutating=True))
         except Exception as e:                        # noqa: BLE001
@@ -64,10 +64,10 @@ class _VBox(_Throwaway):
         await self.raw(self.prov.bin, "unregistervm", self.name, "--delete")
 
     async def induce_abort(self) -> bool:
-        """Arrête de force UNIQUEMENT le processus de la VM jetable (sa ligne de commande contient son nom unique)."""
+        """Force-stop only the disposable VM process whose command line contains its unique name."""
         if IS_WIN:
-            # VirtualBox 7 : le processus de la VM s'appelle VirtualBoxVM.exe (ou VBoxHeadless.exe) ; on ne vise que celui dont la
-            # ligne de commande contient le nom unique de la VM jetable, et on COMPTE les processus arrêtés (0 = rien trouvé).
+            # VirtualBox 7 uses VirtualBoxVM.exe (or VBoxHeadless.exe); target only the process whose command line contains
+            # this disposable VM's unique name, and count stopped processes (0 means none were found).
             ps = (f"$n = 0; Get-CimInstance Win32_Process | Where-Object {{ ($_.Name -like 'VBox*' -or $_.Name -like 'VirtualBox*') "
                   f"-and $_.CommandLine -like '*{self.name}*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force; $n++ }}; "
                   f"Write-Output \"killed=$n\"; if ($n -eq 0) {{ exit 1 }}")
@@ -162,7 +162,7 @@ def available_kinds(svc_provs: dict, only: str | None) -> list[str]:
 
 
 async def live_phase(v, rec, audit: Path, yes: bool, only: str | None, interactive: bool) -> None:
-    """`v` : le Validator (affichage, anonymisation, attente)."""
+    """`v` is the Validator (output, anonymization, and waiting)."""
     c = v.c
     c.print(f"\n[bold]{v.tr('val_phase_live')}[/bold]")
     probe = v._svc(rec, "read", ["*"], audit)
@@ -256,7 +256,7 @@ async def _drive(v, tw, act: Service, ro: Service, kind: str, prov, name: str) -
                else ("warn", f"state={r['vm']['state']}, expected poweroff"))
     await step(kind, "live_health", lambda: ro.vm_health(ref, record=False),
                lambda r: ("ok" if not (r["summary"]["warn"] or r["summary"]["ko"]) else "warn", str(r["summary"])))
-    # -- sécurité : refus --
+    # -- safety refusals --
     async def refused_read():
         try:
             await ro.vm_start(ref)
@@ -268,9 +268,9 @@ async def _drive(v, tw, act: Service, ro: Service, kind: str, prov, name: str) -
             raise
         raise AssertionError("start was ALLOWED in read mode")
     await step(kind, "refuse_read_mode", refused_read, lambda r: ("ok", "start refused in read mode"))
-    # -- snapshot de base, VM éteinte (VirtualBox l'exige ; cohérent sur tous les hyperviseurs) --
+    # -- base snapshot, VM powered off (required by VirtualBox; consistent across providers) --
     await step(kind, "snapshot_take_base", lambda: act.snapshot_take(ref, "vl-base"), verdict)
-    # -- cycle de vie --
+    # -- lifecycle --
     if await step(kind, "start", lambda: act.vm_start(ref, headless=True), verdict) is None:
         return
     if await to("running", 90) is None:
@@ -278,7 +278,7 @@ async def _drive(v, tw, act: Service, ro: Service, kind: str, prov, name: str) -
     async def logs():
         try:
             return await ro.vm_logs(ref, lines=20)
-        except VmloomError as e:                      # pas de fichier journal local (ex. Hyper-V) : à noter, pas un échec
+        except VmloomError as e:                      # No local log file (e.g. Hyper-V) is a note, not a failure.
             return {"lines": [], "note": e.key}
     await step(kind, "live_logs", logs,
                lambda r: ("ok", f"{len(r['lines'])} line(s)") if r["lines"] else ("warn", f"no log line ({r.get('note', 'empty')})"))
@@ -298,12 +298,12 @@ async def _drive(v, tw, act: Service, ro: Service, kind: str, prov, name: str) -
         v._add(kind, "save_state_observed", "ko", f"state after save: {await _safe_state(state)} (expected saved)")
     if await step(kind, "start_from_saved", lambda: act.vm_start(ref, headless=True), verdict) is not None:
         await to("running", 90)
-    # -- aborted (VirtualBox seulement : processus de la VM jetable arrêté de force) --
+    # -- aborted (VirtualBox only: force-stop the disposable VM process) --
     if kind == "virtualbox":
         await _aborted(v, tw, act, ro, ref, state)
     else:
         v._add(kind, "aborted", "skip", "cannot be induced safely on this hypervisor (not tested)")
-    # -- retour à l'arrêt, snapshots --
+    # -- return to powered off state, snapshots --
     cur = await _safe_state(state)
     if cur not in ("poweroff", "aborted"):
         await step(kind, "poweroff", lambda: act.vm_poweroff(ref, force=True), verdict)
@@ -326,7 +326,7 @@ async def _drive(v, tw, act: Service, ro: Service, kind: str, prov, name: str) -
     await step(kind, "snapshot_delete", lambda: act.snapshot_delete(ref, "vl-off", confirm=name), verdict)
     await step(kind, "snapshot_list_after", lambda: ro.snapshot_list(ref),
                lambda r: ("ok", f"{len(r['snapshots'])} line(s)") if not any("vl-off" in s for s in r["snapshots"]) else ("ko", "vl-off still listed"))
-    # -- IP sur les VM déjà présentes (lecture seule) : voir _ip_on_running_vms, appelée par la phase passive --
+    # -- IPs for existing VMs (read-only): see _ip_on_running_vms, called during the passive phase --
 
 
 async def _safe_state(fn) -> str:
@@ -367,7 +367,7 @@ async def _aborted(v, tw, act, ro, ref: str, state) -> None:
 
 
 async def ip_on_running_vms(v, ro: Service, provider: str, vms: list[dict]) -> None:
-    """Partie « VM déjà installées » : demande l'IP de chaque VM EN MARCHE (lecture seule) et note ce que l'hyperviseur répond."""
+    """Read the IP of each already-installed, running VM and record the hypervisor's response."""
     running = [x for x in vms if x["state"] == "running"][:5]
     if not running:
         v._add(provider, "ip_running_vms", "skip", "no running VM: start one with guest tools / agent to test IPs")

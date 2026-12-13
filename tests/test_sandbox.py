@@ -17,7 +17,7 @@ def run(code, **ext):
     return res, calls
 
 
-# ---------------------------------------------------------------- ce que les scripts de l'IA font vraiment
+# ---------------------------------------------------------------- what AI scripts actually do
 def test_last_expression_and_top_level_return():
     assert run("x = 2\nx * 21")[0] == 42
     assert run("return 7")[0] == 7
@@ -103,7 +103,7 @@ res
     assert r["lst"] == [3, 2, 1] and r["get"] == 9 and r["ifexp"] == "y"
 
 
-# ---------------------------------------------------------------- sécurité : tout ça doit être REFUSÉ
+# ---------------------------------------------------------------- security: all of this must be REJECTED
 @pytest.mark.parametrize("code", [
     "import os",
     "from os import path",
@@ -144,7 +144,7 @@ def test_dangerous_or_unsupported_code_is_refused(code):
     with pytest.raises(Exception) as e:
         run(code)
     assert "os" not in type(e.value).__name__.lower() or True
-    # surtout : aucune exécution réelle n'a pu avoir lieu (les commandes ci-dessus n'existent pas ici)
+    # No real execution could occur; the commands above do not exist in this test environment.
 
 
 def test_unawaited_call_cannot_leak():
@@ -197,7 +197,7 @@ def test_syntax_error_and_size_limits():
         run("(" * 300 + "1" + ")" * 300)
 
 
-# ---- sonde Monty : cache, délai, vrai message -------------------------------------------------------------
+# ---- Monty probe: cache, timeout, real error message ------------------------------------------------------
 def test_monty_probe_is_cached_on_disk_and_skips_the_retest(tmp_path, monkeypatch):
     import vmloom.server as S
     monkeypatch.setattr(S, "_PROBE", None)

@@ -1,4 +1,4 @@
-"""`vmloom validate --live` : VM jetable créée puis pilotée par les vraies fonctions de vmloom (faux VBoxManage avec état)."""
+"""`vmloom validate --live`: create a disposable VM and drive it through vmloom's real functions (stateful fake VBoxManage)."""
 import io, json
 from pathlib import Path
 from rich.console import Console
@@ -54,7 +54,7 @@ class LiveVBox:
         elif a[0] == "snapshot" and a[2] == "delete":
             self.snaps[a[1]].remove(a[3])
         elif a[0] == "snapshot" and a[2] == "restore":
-            self.vms[a[1]][0] = "poweroff"             # snapshot pris VM éteinte -> VM éteinte
+            self.vms[a[1]][0] = "poweroff"             # Snapshot taken while powered off; VM stays powered off.
         elif a[0] == "snapshot" and a[2] == "list":
             if not self.snaps.get(a[1]):
                 raise ExecError("exec_failed", code=1, detail="This machine does not have any snapshots")
@@ -83,9 +83,9 @@ def test_live_drives_vmloom_and_cleans_up(tmp_path):
     for name in ("live_create", "live_list", "start", "pause", "resume", "save_state", "start_from_saved", "aborted",
                  "snapshot_delete", "refuse_read_mode", "refuse_no_confirm", "live_cleanup"):
         assert st[name] == "ok", (name, st)
-    assert st["snapshot_restore"] in ("ok", "warn")             # le faux ne dit pas « snapshot courant » : non vérifiable
+    assert st["snapshot_restore"] in ("ok", "warn")             # The fake does not report the current snapshot; unverifiable.
     assert st["wait_saved"] == "ok" and st["wait_paused"] == "ok"
-    assert list(fake.vms) == ["existing-vm"]                       # la VM jetable a disparu ; l'existante n'a pas bougé
+    assert list(fake.vms) == ["existing-vm"]                       # The disposable VM was removed; the existing VM is unchanged.
     assert fake.vms["existing-vm"][0] == "poweroff"
     touched = {c.args[1] for c in fake.calls if c.mutating and len(c.args) > 1 and c.args[0] in ("startvm", "controlvm")}
     assert touched and all(n.startswith("vmloom-live-") for n in touched)

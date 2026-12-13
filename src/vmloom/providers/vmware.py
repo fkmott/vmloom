@@ -1,11 +1,10 @@
-"""Provider VMware (vmrun) : Workstation, Player, Fusion.
+"""VMware provider (`vmrun`): Workstation, Player, Fusion.
 
-Écrit d'après la documentation de vmrun, NON VALIDÉ sur du matériel réel (validated = False).
-Limites connues, déclarées honnêtement :
-- `vmrun list` ne montre que les VM en marche : les autres sont découvertes en cherchant des
-  fichiers .vmx dans `vm_dirs` (configurable).
-- L'état « en pause » n'est pas détectable ; « sauvegardée » = présence d'un fichier .vmss.
-- Seuls les chemins .vmx DÉCOUVERTS sont passés à vmrun (jamais un chemin fourni par l'appelant).
+Based on the `vmrun` documentation; NOT VALIDATED on real hardware (`validated = False`).
+Known limitations:
+- `vmrun list` shows only running VMs; others are discovered by searching for .vmx files in configurable `vm_dirs`.
+- Paused state cannot be detected; saved state is inferred from the presence of a .vmss file.
+- Only DISCOVERED .vmx paths are passed to vmrun (never a path supplied by the caller).
 """
 from __future__ import annotations
 import os, re, shutil, sys, time
@@ -50,7 +49,7 @@ def default_vm_dirs() -> list[Path]:
 
 
 def _has_suspend_state(path: Path) -> bool:
-    """VM suspendue = un fichier .vmss existe (nom exact, ou tout .vmss du dossier qui commence par le nom du .vmx)."""
+    """Return whether a .vmss file exists (exact name or any file in the folder prefixed by the .vmx name)."""
     try:
         if path.with_suffix(".vmss").exists():
             return True
@@ -94,7 +93,7 @@ def _get(d: dict[str, str], key: str) -> str | None:
 class VMwareProvider:
     name = "vmware"
     validated = False
-    observes_paused = False      # vmrun ne dit pas si une VM est en pause
+    observes_paused = False      # vmrun does not report whether a VM is paused.
     capabilities = frozenset({"list", "info", "power", "pause", "save_state",
                               "snapshot.list", "snapshot.take", "snapshot.restore", "snapshot.delete", "guest.ip"})
 
@@ -105,7 +104,7 @@ class VMwareProvider:
         self.bin = find_vmrun(o.get("vmrun"))
         dirs = o.get("vm_dirs") or default_vm_dirs()
         self.vm_dirs = [Path(d).expanduser() for d in dirs]
-        self._cache: tuple[float, dict, set] | None = None      # catalogue : évite de relancer vmrun list à chaque lecture
+        self._cache: tuple[float, dict, set] | None = None      # Cache the catalog to avoid rerunning vmrun list on every read.
 
     # ---- infrastructure -------------------------------------------------
     def available(self) -> bool:
@@ -117,7 +116,7 @@ class VMwareProvider:
     async def _out(self, *args: str, timeout: float = 30, mutating: bool = False) -> str:
         out = (await self.ex.run(self._cmd(*args, timeout=timeout, mutating=mutating))).stdout
         if mutating:
-            self._cache = None                       # l'état a pu changer : on relira
+            self._cache = None                       # State may have changed; refresh it on the next read.
         return out
 
     async def _running(self) -> set[str]:
@@ -146,7 +145,7 @@ class VMwareProvider:
             return self._cache[1], self._cache[2]
         running = await self._running()
         paths = {norm(p): p for p in self._scan()}
-        for r in running:                       # une VM en marche peut être hors des dossiers scannés
+        for r in running:                       # A running VM may be outside the scanned directories.
             paths.setdefault(r, Path(r))
         names: dict[str, list[Path]] = {}
         for p in paths.values():
@@ -213,9 +212,9 @@ class VMwareProvider:
     async def guest_ips(self, vm: str) -> list[str]:
         _, path, _ = await self._find(vm)
         try:
-            out = await self._out("getGuestIPAddress", str(path))      # demande VMware Tools dans l'invité
+            out = await self._out("getGuestIPAddress", str(path))      # Requires VMware Tools in the guest.
         except ExecError as e:
-            # VMware Tools absents/arrêtés (VM sans OS, par ex.) : pas d'IP, ce n'est pas une panne (vu sur un vrai PC)
+            # Missing/stopped VMware Tools (e.g. a VM without an OS) means no IP, not a failure.
             if re.search(r"tools (are|is)(n't| not) running|tools not running", str(e), re.I):
                 return []
             raise
@@ -224,7 +223,7 @@ class VMwareProvider:
     async def snapshot_list(self, vm: str) -> list[str]:
         _, path, _ = await self._find(vm)
         out = await self._out("listSnapshots", str(path))
-        # vmrun écrit d'abord « Total snapshots: N » : ce n'est pas un snapshot (constaté sur Windows réel)
+        # vmrun first prints "Total snapshots: N"; this header is not a snapshot.
         return [l for l in out.splitlines() if l.strip() and not l.lower().startswith("total snapshots")][:40]
 
     # ---- actions --------------------------------------------------------
@@ -256,7 +255,7 @@ class VMwareProvider:
         return f'"{name}" paused.'
 
     async def resume(self, vm: str) -> str:
-        # VMware ne permet pas de savoir si la VM est en pause : on accepte « running ».
+        # VMware cannot report whether a VM is paused, so accept "running".
         name, path = await self._need(vm, ["running"], "resume", "running (paused)")
         await self._out("unpause", str(path), mutating=True)
         return f'"{name}" resumed.'

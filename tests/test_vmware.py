@@ -90,9 +90,9 @@ def _q(s):
 def test_state_rules(world):
     s = svc(world)
     with pytest.raises(StateError):
-        asyncio.run(s.vm_shutdown("off"))          # éteinte
+        asyncio.run(s.vm_shutdown("off"))          # Powered off.
     with pytest.raises(StateError):
-        asyncio.run(s.vm_start("web-1"))           # déjà en marche
+        asyncio.run(s.vm_start("web-1"))           # Already running.
 
 
 def test_dry_run_executes_nothing(world):
@@ -120,7 +120,7 @@ def test_capability_check(world, monkeypatch):
 
 def test_multi_provider_list_and_ambiguity(tmp_path):
     root = tmp_path / "VMs"
-    make_vm(root, "ubuntu-a", "ubuntu-a")                   # même nom que dans VirtualBox
+    make_vm(root, "ubuntu-a", "ubuntu-a")                   # Same name as in VirtualBox.
     make_vm(root, "solo", "solo")
     fake = FakeExecutor()
     provs = {"virtualbox": {"enabled": True, "bin": "VBoxManage"},
@@ -131,11 +131,11 @@ def test_multi_provider_list_and_ambiguity(tmp_path):
     assert {(v["provider"], v["name"]) for v in vms} >= {("virtualbox", "ubuntu-a"), ("vmware", "solo")}
     with pytest.raises(AmbiguousError):
         asyncio.run(s.vm_start("ubuntu-a"))
-    asyncio.run(s.vm_start("vmware:ubuntu-a"))              # le préfixe lève l'ambiguïté
+    asyncio.run(s.vm_start("vmware:ubuntu-a"))              # The prefix resolves the ambiguity.
     assert fake.mutating[-1].startswith("vmrun -T ws start")
     asyncio.run(s.vm_start("virtualbox:ubuntu-a"))
     assert fake.mutating[-1].startswith("VBoxManage startvm")
-    asyncio.run(s.vm_start("solo"))                         # nom unique : pas besoin de préfixe
+    asyncio.run(s.vm_start("solo"))                         # A unique name needs no prefix.
 
 
 def test_failing_provider_does_not_hide_others(tmp_path):

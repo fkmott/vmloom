@@ -66,7 +66,7 @@ r
     assert res["dry_run"] is True and fake.mutating == []
 
 
-# ---- bac à sable : Monty bloqué (Windows) => interpréteur intégré --------------------------------
+# ---- sandbox: Monty blocked (Windows) => built-in interpreter -----------------------------------
 SCRIPT = '''
 vms = (await call_tool("vm_list", {"state": "poweroff"}))["vms"]
 out = []
@@ -107,10 +107,10 @@ def test_monty_blocked_by_windows_falls_back_automatically(fake, monkeypatch, ca
 
     monkeypatch.setattr(code_mode.MontySandboxProvider, "run", blocked)
     monkeypatch.setattr(server, "_PROBE", None)
-    svc = make_service(fake, "exec")                      # sandbox = auto (défaut)
+    svc = make_service(fake, "exec")                      # sandbox = auto (default)
     assert all(x[0] == "started" for x in run_script(svc))
     assert svc.runtime["sandbox"] == "builtin" and "4551" in svc.runtime["note"]
-    assert "built-in interpreter" in capsys.readouterr().err   # prévenu sur stderr, jamais sur stdout (protocole MCP)
+    assert "built-in interpreter" in capsys.readouterr().err   # Warn on stderr, never stdout (MCP protocol).
     monkeypatch.setattr(server, "_PROBE", None)
 
 

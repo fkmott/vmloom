@@ -97,7 +97,7 @@ def test_state_rules_and_dry_run_and_duplicates():
     try:
         with pytest.raises(AmbiguousError):
             run(svc(FakePVE()).vm_start("web"))
-        run(svc(FakePVE()).vm_start("102", dry_run=True))                      # le vmid lève l'ambiguïté
+        run(svc(FakePVE()).vm_start("102", dry_run=True))                      # The VM ID resolves the ambiguity.
     finally:
         RES.pop()
 
@@ -141,7 +141,7 @@ def test_secret_never_appears_in_commands_or_records(monkeypatch):
     assert "TOP-SECRET-VALUE" not in json.dumps([[c.bin, list(c.args), list(c.env)] for c in f.calls])
 
 
-# ---- couche HTTPS réelle : serveur local auto-signé -------------------------------------------------------
+# ---- real HTTPS layer: local self-signed server -----------------------------------------------------------
 openssl = pytest.mark.skipif(not shutil.which("openssl"), reason="openssl absent")
 
 
@@ -196,9 +196,9 @@ def test_real_https_rejects_wrong_fingerprint_and_unknown_certificates(pve_serve
     monkeypatch.setenv("VMLOOM_TEST_PVE", "SECRETVALUE")
     bad = run(real_svc(pve_server["port"], fingerprint="00" * 32).vm_list())
     assert bad["errors"] and "fingerprint mismatch" in bad["errors"][0]["error"] and "VML-E023" in bad["errors"][0]["issues"]
-    default = run(real_svc(pve_server["port"]).vm_list())                     # certificat auto-signé, aucune confiance donnée
+    default = run(real_svc(pve_server["port"]).vm_list())                     # Self-signed certificate with no trust configured.
     assert default["errors"] and "VML-E023" in default["errors"][0]["issues"]
-    ok = run(real_svc(pve_server["port"], ca_file=pve_server["crt"]).vm_list())   # CA fournie : accepté
+    ok = run(real_svc(pve_server["port"], ca_file=pve_server["crt"]).vm_list())   # Accepted when the CA is provided.
     assert ok["errors"] == [] and len(ok["vms"]) == 2
 
 

@@ -5,7 +5,7 @@ from vmloom.diagnostics import CATALOG, describe, find_issues, get_issue
 from vmloom.errors import ExecError, HintedExecError
 from vmloom.executor import Result
 
-SAMPLES = {   # vrais messages (ou très proches) -> code attendu
+SAMPLES = {   # Real or representative messages -> expected code.
     "VERR_VMX_MSR_ALL_VMX_DISABLED": "VML-E001",
     "VT-x is disabled in the BIOS for all CPU modes (VERR_VMX_MSR_ALL_VMX_DISABLED)": "VML-E001",
     "VERR_NEM_VM_CREATE_FAILED (VERR_NEM_MISSING_KERNEL_API_2)": "VML-E002",
@@ -66,9 +66,9 @@ def test_tool_errors_carry_the_diagnosis_for_the_ai_and_the_human(tmp_path):
     s = make_service(Broken("VERR_VMX_NO_VMX: VT-x is not available"), "exec", audit_log=tmp_path / "a.jsonl")
     with pytest.raises(HintedExecError) as e:
         asyncio.run(s.vm_start("x"))
-    assert "VML-E001" in str(e.value) and "BIOS" in str(e.value)                 # anglais pour l'IA
+    assert "VML-E001" in str(e.value) and "BIOS" in str(e.value)                 # English for the AI.
     assert "BIOS" in e.value.localized("fr") and "processeur" in e.value.localized("fr")
-    assert any(ev.get("issues") == ["VML-E001"] for ev in s.audit.tail(10))       # tracé dans l'audit
+    assert any(ev.get("issues") == ["VML-E001"] for ev in s.audit.tail(10))       # Recorded in the audit log.
 
 
 def test_list_errors_include_codes_and_hint():

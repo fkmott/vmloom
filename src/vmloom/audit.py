@@ -1,4 +1,4 @@
-"""Journal d'audit JSONL : chaque décision et chaque résultat."""
+"""JSONL audit log for each decision and result."""
 from __future__ import annotations
 import json, time, uuid
 from pathlib import Path
@@ -28,7 +28,7 @@ class Audit:
         return [json.loads(x) for x in lines if x.strip()]
 
     def events_since(self, vm: str, since_epoch: float) -> list[dict]:
-        """Événements de l'audit concernant une VM depuis un instant (pour « qui a fait quoi »)."""
+        """Return audit events for a VM since an epoch timestamp ("who did what")."""
         if not self.path or not self.path.exists():
             return []
         out = []

@@ -18,13 +18,13 @@ def go(tmp_path, fake, **kw):
     return code, next(tmp_path.glob("valider-*"))
 
 
-# ---- essai sur UNE VM choisie (pas besoin de vmloom-test-*) ------------------------------------------------------
+# ---- trial on one selected VM (no vmloom-test-* required) -------------------------------------------------------
 def test_trial_on_chosen_vm_snapshots_first_and_touches_nothing_else(tmp_path):
     f = StatefulVBox()
     code, root = go(tmp_path, f, vm=["virtualbox:ubuntu-a"], yes=True)
-    assert code == 0 and f.vms["ubuntu-a"][0] == "poweroff"                                # remise éteinte
+    assert code == 0 and f.vms["ubuntu-a"][0] == "poweroff"                                # Returned to powered off.
     muts = f.mutating
-    assert "snapshot ubuntu-a take" in muts[0]                                             # filet de sécurité AVANT tout
+    assert "snapshot ubuntu-a take" in muts[0]                                             # Safety net comes first.
     assert not any(x for x in muts if "debian-a" in x or "vmloom-test-1" in x or "prod" in x)
     steps = [s["name"] for s in json.loads((root / "reports" / "report.json").read_text())["steps"]]
     assert steps.index("snapshot_take") < steps.index("start")
@@ -68,7 +68,7 @@ def test_skills_are_valid_for_vscode_and_in_both_languages(tmp_path):
         for sk in S.SKILLS:
             text = (base / sk["name"] / "SKILL.md").read_text(encoding="utf-8")
             head = text.split("---")[1]
-            assert f"name: {sk['name']}" in head and "description:" in head and "argument-hint:" in head   # nom = dossier
+            assert f"name: {sk['name']}" in head and "description:" in head and "argument-hint:" in head   # Name matches directory.
             low = text.lower()
             assert len(sk["name"]) <= 64 and "status=verified" in low and ("password" in low or "mot de passe" in low)
 

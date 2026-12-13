@@ -1,4 +1,4 @@
-"""Régressions tirées de rapports RÉELS (VMware Workstation, Windows 11) envoyés par l'utilisatrice."""
+"""Regression tests based on real VMware Workstation reports from Windows 11."""
 import asyncio, io, json
 from rich.console import Console
 
@@ -8,7 +8,7 @@ from vmloom.executor import Command, Result
 from vmloom.providers.vmware import VMwareProvider, parse_running
 from vmloom.validate import run_validation
 
-# sorties exactes de VMware enregistrées sur le terrain (chemins anonymisés)
+# Exact VMware output captured for testing (paths anonymized).
 REAL_LIST_3 = ("Total running VMs: 3\nC:\\Users\\<user>\\Documents\\Virtual Machines\\vm-8\\vm-8.vmx\n"
                "C:\\Users\\<user>\\Documents\\Virtual Machines\\Debian\\Debian.vmx\n"
                "C:\\Users\\<user>\\Documents\\Virtual Machines\\vm-12\\vm-12.vmx")
@@ -43,7 +43,7 @@ def provider(tmp_path, ex):
 def test_zero_snapshots_is_really_zero(tmp_path):
     make_vm(tmp_path / "VMs", "web", "web")
     p = provider(tmp_path, Replay())
-    assert run(p.snapshot_list("web")) == []                       # avant : 1 « ligne » (l'en-tête)
+    assert run(p.snapshot_list("web")) == []                       # Previously returned one line (the header).
     p = provider(tmp_path, Replay(snaps="Total snapshots: 2\nbase\nafter-update"))
     assert run(p.snapshot_list("web")) == ["base", "after-update"]
 
@@ -62,7 +62,7 @@ def test_catalog_is_read_once_per_burst_not_per_call(tmp_path):
         await p.snapshot_list("a")
     run(burst())
     lists = [c for c in ex.calls if c.args[2] == "list"]
-    assert len(lists) == 1                                         # avant : 15 à 17 appels identiques
+    assert len(lists) == 1                                         # Previously made 15 to 17 identical calls.
 
 
 def test_cache_is_dropped_after_a_mutation(tmp_path):
@@ -72,7 +72,7 @@ def test_cache_is_dropped_after_a_mutation(tmp_path):
 
     async def seq():
         await p.exists("web")
-        await p.start("web")                                       # modifie l'état
+        await p.start("web")                                       # Changes the state.
         await p.exists("web")
     run(seq())
     assert len([c for c in ex.calls if c.args[2] == "list"]) >= 2
@@ -80,7 +80,7 @@ def test_cache_is_dropped_after_a_mutation(tmp_path):
 
 def test_folder_named_differently_from_display_name_is_masked_in_reports(tmp_path):
     root = tmp_path / "Virtual Machines"
-    web = make_vm(root, "Zebra-lab", "Project Phoenix")           # dossier ≠ nom affiché (cas réel : « Debian »)
+    web = make_vm(root, "Zebra-lab", "Project Phoenix")               # Folder name differs from display name (real-world case: "Debian").
     make_vm(root, "other", "other")
     ex = Replay(running=[str(web)])
     provs = {"virtualbox": {"enabled": False}, "libvirt": {"enabled": False},

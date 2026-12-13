@@ -5,7 +5,7 @@ from ..models import VM
 
 @runtime_checkable
 class Provider(Protocol):
-    """Interface commune. Chaque provider déclare ses capacités et s'il est validé sur du vrai matériel."""
+    """Common provider interface; each provider declares its capabilities and real-hardware validation status."""
     name: ClassVar[str]
     capabilities: ClassVar[frozenset[str]]
     validated: ClassVar[bool]

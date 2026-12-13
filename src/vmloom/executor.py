@@ -1,4 +1,4 @@
-"""Les providers CONSTRUISENT des commandes ; l'exécuteur les lance (ou les simule)."""
+"""Providers BUILD commands; the executor runs or simulates them."""
 from __future__ import annotations
 import asyncio, os, shlex
 from dataclasses import dataclass
@@ -29,7 +29,7 @@ class Result:
 
 
 def _clean(raw: bytes) -> str:
-    """Décode et normalise les fins de ligne Windows (CRLF -> LF)."""
+    """Decode and normalize Windows line endings (CRLF -> LF)."""
     return raw.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n").strip()
 
 
@@ -37,11 +37,11 @@ class Executor(Protocol):
     async def run(self, cmd: Command) -> Result: ...
 
 
-HANDLERS: dict = {}     # bin spécial (« @proxmox/hôte ») -> coroutine(Command) -> Result ; le secret reste dans le gestionnaire
+HANDLERS: dict = {}     # Special binary ("@proxmox/host") -> coroutine(Command) -> Result; keep the secret in the handler.
 
 
 class SubprocessExecutor:
-    """Pas de shell : liste d'arguments uniquement (pas d'injection)."""
+    """Use an argument list, never a shell, to prevent injection."""
 
     async def run(self, cmd: Command) -> Result:
         handler = HANDLERS.get(cmd.bin)
@@ -73,7 +73,7 @@ class SubprocessExecutor:
 
 
 class PlanExecutor:
-    """Dry-run : les lectures sont réelles, les modifications sont seulement notées."""
+    """Dry run: reads are real, while mutations are recorded but not executed."""
 
     def __init__(self, real: Executor):
         self.real, self.planned = real, []

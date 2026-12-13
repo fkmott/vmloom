@@ -19,7 +19,7 @@ def test_start_is_verified_with_before_and_after():
 
 
 def test_accepted_but_state_not_reached_is_never_reported_as_success(fake):
-    r = run(svc(fake).vm_start("ubuntu-a"))                 # le faux VBoxManage ne change jamais l'état
+    r = run(svc(fake).vm_start("ubuntu-a"))                 # Fake VBoxManage never changes the state.
     assert r["status"] == "completed_unverified" and r["changed"] is None
     assert r["warnings"] and r["after"]["state"] == "poweroff"
 

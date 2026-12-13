@@ -1,8 +1,8 @@
-"""Provider Hyper-V (PowerShell, hôte Windows local).
+"""Hyper-V provider (PowerShell, local Windows host).
 
-Le nom de VM n'est JAMAIS inséré dans le script : il passe par une variable d'environnement ($env:VMLOOM_VM) et n'est
-accepté que s'il figure dans la liste réelle (pas de caractère générique, pas d'injection).
-Écrit d'après la documentation du module Hyper-V ; NON validé sur un vrai Hyper-V (validated = False).
+The VM name is NEVER interpolated into the script: it is passed through an environment variable
+(`$env:VMLOOM_VM`) and accepted only if it appears in the actual VM list (no wildcards or injection).
+Based on the Hyper-V module documentation; NOT validated on a real Hyper-V host (`validated = False`).
 """
 from __future__ import annotations
 import json, os, shutil
@@ -30,7 +30,7 @@ SCRIPTS = {
     "ips": f"# vmloom:ips\n$v=Get-VM -Name ({ESC}); ConvertTo-Json -InputObject @($v.NetworkAdapters | ForEach-Object {{ $_.IPAddresses }}) -Compress",
     "snap_list": f"# vmloom:snap_list\n$r=@(Get-VMSnapshot -VMName ({ESC}) | ForEach-Object {{ $_.Name }}); ConvertTo-Json -InputObject $r -Compress",
     "snap_take": f"# vmloom:snap_take\nCheckpoint-VM -Name ({ESC}) -SnapshotName $env:VMLOOM_SNAP",
-    # le nom du snapshot vient de $env:VMLOOM_SNAP ; il est validé (pas de * ni ?) et doit exister dans la liste réelle
+    # Snapshot names come from $env:VMLOOM_SNAP; validate them (no * or ?) and require an existing snapshot.
     "snap_restore": f"# vmloom:snap_restore\nRestore-VMSnapshot -VMName ({ESC}) -Name ([WildcardPattern]::Escape($env:VMLOOM_SNAP)) -Confirm:$false",
     "snap_delete": f"# vmloom:snap_delete\nRemove-VMSnapshot -VMName ({ESC}) -Name ([WildcardPattern]::Escape($env:VMLOOM_SNAP)) -Confirm:$false",
 }

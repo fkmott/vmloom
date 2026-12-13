@@ -1,7 +1,7 @@
-"""Santé des VM : règles lisibles (faits -> constat avec preuve et confiance) + journal d'inventaire.
+"""VM health checks: readable rules (facts -> findings with evidence and confidence) plus an inventory journal.
 
-Aucune règle ne MODIFIE quoi que ce soit : elles lisent, constatent, proposent une suite.
-Ajouter une règle = une petite fonction + un test. Chaque panne rencontrée sur le terrain peut devenir une règle.
+No rule changes anything: checks read, report, and suggest next steps.
+Add a rule with a small function and a test. Field failures can become new rules.
 """
 from __future__ import annotations
 import json, os, shutil, time
@@ -27,7 +27,7 @@ class Finding:
 
 
 class Journal:
-    """Dernier inventaire connu (pour détecter disparitions, apparitions et changements d'état)."""
+    """Store the latest inventory to detect disappearances, new VMs, and state changes."""
 
     def __init__(self, path: Path | None):
         self.path = path
@@ -51,7 +51,7 @@ def key_of(vm: VM) -> str:
     return f"{vm.provider}:{vm.id}"
 
 
-# ---------------------------------------------------------------------------------------- règles
+# ---------------------------------------------------------------------------------------- rules
 def rule_state(vm: VM, ctx) -> list[Finding]:
     if vm.state in ABNORMAL:
         return [Finding("state_abnormal", "ko", f"state is '{vm.state}'", "high",
@@ -196,7 +196,7 @@ async def run_health(svc, vm: str | None, prov_name: str | None, provs: dict, re
             for rule in RULES:
                 try:
                     findings += rule(full, ctx)
-                except Exception as e:                       # une règle ne doit jamais casser le diagnostic
+                except Exception as e:                       # A rule must never break the diagnostic.
                     findings.append(Finding(rule.__name__, "unknown", f"rule failed: {type(e).__name__}", "low"))
             results.append({"vm": full.name, "provider": pname, "state": full.state,
                             "findings": [asdict(f) for f in findings]})
@@ -219,7 +219,7 @@ async def run_health(svc, vm: str | None, prov_name: str | None, provs: dict, re
         if old:
             appeared = [{"vm": c["name"], "provider": c["provider"]} for k, c in current.items() if k not in old]
     if record and not vm:
-        keep = {k: e for k, e in old.items() if e.get("provider") not in listed_ok}   # fournisseur muet : on garde l'ancien relevé
+        keep = {k: e for k, e in old.items() if e.get("provider") not in listed_ok}   # Keep prior data for unavailable providers.
         keep.update(current)
         journal.save(keep)
     rank = {"ok": 0, "unknown": 1, "warn": 2, "ko": 3}
@@ -246,7 +246,7 @@ def tail_file(path: Path, lines: int = 100, errors_only: bool = False, max_bytes
     out = data.replace("\r\n", "\n").splitlines()
     truncated = size > max_bytes
     if truncated and out:
-        out = out[1:]                       # première ligne probablement coupée
+        out = out[1:]                       # The first line was probably truncated.
     if errors_only:
         rx = re.compile(r"error|warn|fatal|fail|VERR_|panic|crash|denied|lock|abort", re.I)
         out = [l for l in out if rx.search(l)]

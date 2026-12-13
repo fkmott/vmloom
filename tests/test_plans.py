@@ -33,7 +33,7 @@ def create_and_approve(s, steps=SAFE, **kw):
     return pid
 
 
-# ---- validation : jamais de commande libre ---------------------------------------------------------
+# ---- validation: never accept arbitrary commands --------------------------------------------------
 @pytest.mark.parametrize("steps", [
     [], "start", [{"op": "rm -rf /"}], [{"op": "start", "cmd": "id"}], [{"op": "poweroff"}], [{"op": "poweroff", "force": "yes"}],
     [{"op": "snapshot", "name": "--x"}], [{"op": "wait_state", "state": "exploded"}],
@@ -46,7 +46,7 @@ def test_invalid_plans_are_refused(tmp_path, steps):
 
 def test_create_changes_nothing_and_reports_how_to_approve(tmp_path):
     f = StatefulVBox()
-    r = run(svc(tmp_path, f, mode="read").plan_create("ubuntu-a", "maintenance", SAFE))      # le niveau read suffit pour PRÉPARER
+    r = run(svc(tmp_path, f, mode="read").plan_create("ubuntu-a", "maintenance", SAFE))          # Read mode is sufficient to PREPARE.
     assert r["approved"] is False and r["plan_id"].startswith("p-") and "vmloom plan approve" in r["next"]
     assert f.mutating == []
 
@@ -67,7 +67,7 @@ def test_apply_runs_every_step_verified_and_leaves_an_audit_trail(tmp_path):
     assert job["status"] == "done" and [x["status"] for x in job["steps"]] == ["ok"] * 5
     assert f.vms["ubuntu-a"][0] == "poweroff" and f.snaps["ubuntu-a"] == ["avant-test"]
     audit = [json.loads(l) for l in (tmp_path / "audit.jsonl").read_text().splitlines()]
-    assert {e["plan"] for e in audit if e.get("plan")} == {pid}                       # chaque action trace son plan
+    assert {e["plan"] for e in audit if e.get("plan")} == {pid}                           # Every action records its plan.
     assert s.plan_show(pid)["status"] == "applied"
 
 
@@ -85,7 +85,7 @@ def test_tampering_after_approval_is_detected(tmp_path):
     pid = create_and_approve(s, [{"op": "start"}])
     f = tmp_path / "plans" / f"{pid}.json"
     d = json.loads(f.read_text())
-    d["steps"] = [{"op": "start"}, {"op": "poweroff", "force": True}]                   # on ajoute une étape après coup
+    d["steps"] = [{"op": "start"}, {"op": "poweroff", "force": True}]                   # Add a step after approval.
     f.write_text(json.dumps(d))
     with pytest.raises(VmloomError) as e:
         run(s.plan_apply(pid))
@@ -121,7 +121,7 @@ def test_first_failed_step_stops_everything(tmp_path):
     pid = create_and_approve(s, steps)
     job = run(s.plan_apply(pid))
     assert job["status"] == "failed" and "step 2" in job["error"]
-    assert [x["status"] for x in job["steps"]] == ["ok", "failed"]                       # la 3e étape n'a JAMAIS tourné
+    assert [x["status"] for x in job["steps"]] == ["ok", "failed"]                       # The third step NEVER ran.
     assert f.vms["ubuntu-a"][0] == "running" and s.plan_show(pid)["status"] == "failed"
 
 
@@ -131,12 +131,12 @@ def test_restore_power_on_failure(tmp_path):
     steps = [{"op": "start"}, {"op": "wait_state", "state": "paused", "timeout_s": 1}]
     pid = create_and_approve(s, steps, on_failure="restore_power")
     job = run(s.plan_apply(pid))
-    assert job["status"] == "failed" and f.vms["ubuntu-a"][0] == "poweroff"              # VM remise comme au début
+    assert job["status"] == "failed" and f.vms["ubuntu-a"][0] == "poweroff"              # VM returned to its original state.
     assert "restore: shutdown" in s.jobs[job["id"]]["restore"]
 
 
 def test_unverified_action_fails_the_step_unless_explicitly_allowed(tmp_path):
-    s = svc(tmp_path)                                                                   # faux VBox : « start » ne change pas l'état
+    s = svc(tmp_path)                                                                   # Fake VBox: "start" does not change the state.
     from conftest import FakeExecutor
     s2 = svc(tmp_path, FakeExecutor())
     pid = create_and_approve(s2, [{"op": "start"}])
@@ -154,7 +154,7 @@ def test_background_job_and_one_plan_per_vm(tmp_path):
     async def main():
         started = await s.plan_apply(p1, background=True)
         with pytest.raises(VmloomError) as e:
-            await s.plan_apply(p2, background=True)                                     # même VM : refusé pendant que p1 tourne
+            await s.plan_apply(p2, background=True)                                     # Same VM: rejected while p1 is running.
         assert "already running" in str(e.value)
         while s.job_status(started["job_id"])["status"] == "running":
             await asyncio.sleep(0.01)
@@ -212,4 +212,4 @@ out
     res = run(go())
     assert res["approved"] is False and res["applied"] is False and s.executor.mutating == []
     import vmloom.server as srv, inspect
-    assert "plan_approve" not in inspect.getsource(srv)                                 # aucun outil d'approbation n'existe
+    assert "plan_approve" not in inspect.getsource(srv)                                     # No approval tool exists.

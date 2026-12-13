@@ -1,12 +1,12 @@
-"""Plans de changement : l'IA PRÉPARE, un humain APPROUVE (terminal), vmloom APPLIQUE pas à pas avec vérification.
+"""Change plans: AI PREPARES, a human APPROVES (in a terminal), and vmloom APPLIES step by step with verification.
 
-- Un plan = une liste d'étapes TYPÉES (snapshot, start, shutdown, wait_state...) : jamais de commande libre.
-- Le plan est scellé par une empreinte SHA-256 : si une étape change après l'approbation, l'application est refusée.
-- Une approbation = une seule exécution, valable un temps limité (ttl).
-- Chaque étape passe par les vrais outils (permissions, limite de modifications, audit, vérification d'état).
-- Une VM ne peut avoir qu'un seul plan en cours (pas de conflit de contrôle).
-Limite connue : un agent qui peut écrire dans le dossier de données avec VOTRE compte pourrait falsifier un plan approuvé ;
-la barrière réelle reste la politique système (voir SECURITY.md).
+- A plan is a list of typed steps (snapshot, start, shutdown, wait_state, etc.); arbitrary commands are never accepted.
+- A SHA-256 hash seals the plan; applying it is refused if a step changes after approval.
+- Approval authorizes one execution and expires after a limited time (ttl).
+- Every step uses the real tools (permissions, mutation limits, audit, and state verification).
+- A VM can have only one active plan at a time to prevent control conflicts.
+Known limitation: an agent able to write to the data directory as your account could forge an approved plan; the
+system policy remains the actual security boundary (see SECURITY.md).
 """
 from __future__ import annotations
 import hashlib, json, re, time, uuid
@@ -23,7 +23,7 @@ MAX_STEPS = 30
 # op -> {argument: (type, obligatoire)}
 SPEC: dict[str, dict] = {
     "snapshot": {"name": ("snapname", True)},
-    "snapshot_restore": {"name": ("snapname", True)},      # destructif : exige le niveau full (l'approbation du plan vaut confirmation)
+    "snapshot_restore": {"name": ("snapname", True)},      # Destructive: requires full mode; plan approval serves as confirmation.
     "snapshot_delete": {"name": ("snapname", True)},
     "start": {}, "shutdown": {}, "pause": {}, "resume": {}, "save_state": {},
     "poweroff": {"force": ("true", True)},
@@ -140,7 +140,7 @@ def new_plan(vm: str, provider: str, title: str, steps: list[dict], ttl_s: int, 
 
 
 def applicable(plan: dict, now: float | None = None) -> None:
-    """Lève VmloomError si le plan ne peut pas être appliqué maintenant."""
+    """Raise VmloomError if the plan cannot be applied now."""
     now = now or time.time()
     if plan.get("status") != "pending":
         raise VmloomError("plan_not_pending", status=plan.get("status"))
@@ -155,7 +155,7 @@ def applicable(plan: dict, now: float | None = None) -> None:
 
 
 def approve(store: Store, pid: str, by: str = "human-tty") -> dict:
-    """Approbation (appelée UNIQUEMENT par la CLI interactive ; il n'existe aucun outil MCP pour approuver)."""
+    """Approve a plan only through the interactive CLI; no MCP tool can approve plans."""
     plan = store.load_plan(pid)
     if plan.get("status") != "pending":
         raise VmloomError("plan_not_pending", status=plan.get("status"))

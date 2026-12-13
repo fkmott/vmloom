@@ -20,7 +20,7 @@ def no_system(tmp_path):
     return tmp_path / "no-policy.yaml"
 
 
-# ---- plafond : l'environnement et --mode ne peuvent que BAISSER ---------------
+# ---- ceiling: the environment and --mode can only LOWER it --------------------
 def test_env_cannot_raise_above_ceiling(tmp_path):
     p = write_cfg(tmp_path, "read")
     with pytest.raises(ConfigError) as e:
@@ -37,10 +37,10 @@ def test_env_can_lower(tmp_path):
 def test_cli_mode_flag_cannot_raise(tmp_path, monkeypatch):
     p = write_cfg(tmp_path, "read")
     r = runner.invoke(cli.app, ["--mode", "full", "list"], env={"VMLOOM_CONFIG": str(p)})
-    assert r.exit_code == 3 and "permissions --set" in r.output     # 3 = refusé (codes de sortie documentés)
+    assert r.exit_code == 3 and "permissions --set" in r.output     # 3 = refused (documented exit code).
 
 
-# ---- politique système (administrateur) --------------------------------------
+# ---- system policy (administrator) -------------------------------------------
 def sys_policy(tmp_path, text):
     p = tmp_path / "policy.yaml"
     p.write_text(text, encoding="utf-8")
@@ -72,9 +72,9 @@ def test_system_policy_allow_and_caps_apply(tmp_path, fake):
     from vmloom.service import Service
     s = Service(cfg, fake)
     names = [v["name"] for v in asyncio.run(s.vm_list())["vms"]]
-    assert sorted(names) == ["prod-db", "ubuntu-a"]                   # debian-a masquée
+    assert sorted(names) == ["prod-db", "ubuntu-a"]                   # debian-a is hidden.
     with pytest.raises(PolicyError):
-        asyncio.run(s.vm_start("prod-db"))                              # plafonnée en lecture
+        asyncio.run(s.vm_start("prod-db"))                              # Restricted to read mode.
     asyncio.run(s.vm_start("ubuntu-a"))
     assert fake.mutating == ["VBoxManage startvm ubuntu-a --type headless"]
 
@@ -100,7 +100,7 @@ def test_raise_needs_typed_confirmation(tmp_path, monkeypatch):
     r = invoke_perm(tmp_path, ["--set", "exec"], tty=True, input="exec\n", monkeypatch=monkeypatch)
     assert r.exit_code == 0
     text = p.read_text()
-    assert "mode: exec" in text and "max_tool_calls: 50" in text      # le reste du fichier est intact
+    assert "mode: exec" in text and "max_tool_calls: 50" in text      # The rest of the file is unchanged.
     events = [json.loads(l) for l in (tmp_path / "audit.jsonl").read_text().splitlines()]
     change = [e for e in events if e.get("tool") == "permissions_set"]
     assert change and change[0]["from"] == "read" and change[0]["to"] == "exec" and change[0]["source"] == "cli"
@@ -130,10 +130,10 @@ def test_mutation_rate_limit_and_window(fake):
     asyncio.run(s.vm_start("ubuntu-a"))
     with pytest.raises(PolicyError):
         asyncio.run(s.vm_start("ubuntu-a"))
-    asyncio.run(s.vm_start("ubuntu-a", dry_run=True))   # le dry-run ne compte pas
-    asyncio.run(s.vm_list())                              # ni les lectures
+    asyncio.run(s.vm_start("ubuntu-a", dry_run=True))   # Dry runs do not count.
+    asyncio.run(s.vm_list())                              # Neither do reads.
     t[0] = 61
-    asyncio.run(s.vm_start("ubuntu-a"))                  # la fenêtre a expiré
+    asyncio.run(s.vm_start("ubuntu-a"))                  # The approval window expired.
 
 
 def test_audit_has_source_and_tty(fake, tmp_path):
