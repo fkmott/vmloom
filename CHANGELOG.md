@@ -4,7 +4,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow
 
 ## [0.1.1] — 2026-12-13
 
-Documentation et métadonnées : installation pip / uvx, métadonnées pour le registre MCP, intégration continue. Aucun changement fonctionnel.
+Documentation and metadata: pip/uvx installation, MCP registry metadata, continuous integration. No functional changes.
 
 ## [0.1.0] — 2026-12-12
 
