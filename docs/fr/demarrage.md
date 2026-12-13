@@ -7,15 +7,21 @@
 Python 3.12+ et VirtualBox ou VMware Workstation/Player sont requis pour l'expérience prise en charge en v0.1.0. Les essais sur machine réelle ont été effectués avec VirtualBox et VMware Workstation ; VMware Player n'a pas été validé séparément. Les adaptateurs libvirt/QEMU, Hyper-V et Proxmox VE sont expérimentaux et ne sont pas couverts par la garantie de cette version.
 
 ```bash
-git clone https://github.com/fkmott/vmloom.git
-cd vmloom
-python -m pip install .
-python -m vmloom installer       # interactif : détecte les hyperviseurs, liste vos VM, choisit celles que l'IA voit
-python -m vmloom diagnostic      # confirme hyperviseurs et Code Mode
+pip install vmloom
+vmloom installer       # détecte les hyperviseurs, liste vos VM, choisit celles que l'IA voit
+vmloom diagnostic      # confirme hyperviseurs et Code Mode
+```
+
+Pour lancer vmloom sans l'installer de façon permanente (nécessite `uv`) :
+
+```bash
+uvx vmloom installer
+uvx vmloom diagnostic
 ```
 
 `installer` écrit la configuration, fait un auto-test (serveur MCP et script Code Mode) et affiche le bloc à coller dans votre client MCP. `--yes --plain` pour les scripts.
 Il peut aussi détecter des adaptateurs expérimentaux ; leur détection ne les rend pas pris en charge en v0.1.0. Sélectionnez explicitement `virtualbox` ou `vmware` pour piloter des VM.
+Si vous avez lancé `installer` avec `uvx`, utilisez la configuration client `uvx` de [Brancher des outils d'IA](../clients.md) au lieu de coller le chemin d'interpréteur affiché.
 
 ## 2. Premières commandes (lecture seule, sans risque)
 
@@ -44,7 +50,7 @@ vmloom client add --target vscode        # ou portable, cursor, claude-desktop, 
 vmloom permissions --set exec            # vous seul relevez le plafond, dans un terminal
 ```
 
-Trois entrées sont créées : `vmloom-read`, `vmloom-exec`, `vmloom-full`. Commencez par `vmloom-read`. Voir [Brancher des outils d'IA](../clients.md).
+Utilisez cet assistant après avoir installé vmloom avec pip : il inscrit l'interpréteur Python courant dans la configuration du client. Avec `uvx`, utilisez la configuration manuelle de [Brancher des outils d'IA](../clients.md). L'assistant crée trois entrées : `vmloom-read`, `vmloom-exec`, `vmloom-full`. Commencez par `vmloom-read`.
 
 ## 5. Plans de changement : l'IA propose, vous approuvez
 
@@ -56,3 +62,14 @@ vmloom plan approve <id>          # aucun outil MCP ne peut approuver
 ```
 
 Chaque étape passe par les permissions, la limite de modifications, l'audit et la vérification d'état ; arrêt au premier échec ; une approbation = une exécution.
+
+## Développement
+
+Pour travailler depuis un clone :
+
+```bash
+git clone https://github.com/fkmott/vmloom.git
+cd vmloom
+python -m pip install -e ".[dev]"
+python -m pytest -q
+```

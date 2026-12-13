@@ -1,16 +1,23 @@
 # vmloom
 
-**A virtualization MCP server built for AI agents that must stay under control.**
+One MCP server for VirtualBox and VMware (supported in v0.1.0), with experimental adapters for libvirt/QEMU, Hyper-V and Proxmox; the AI sees only three meta-tools instead of 26 separate tools, a permission ceiling only a human can raise, and outcomes explicitly marked `verified`, `completed_unverified` or `planned`.
+
+```bash
+pip install vmloom
+```
+
+<!-- ![Animated vmloom demonstration](docs/assets/demo.gif) -->
+<!-- Add the demo GIF supplied by the owner here when it is available. -->
 
 [Français](README.fr.md) · [Documentation](docs/getting-started.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
+**v0.1.0 supported scope: VirtualBox and VMware Workstation/Player.** Real-machine validation was performed with VirtualBox and VMware Workstation; VMware Player was not validated separately. Adapters for libvirt/QEMU, Hyper-V and Proxmox VE are experimental and are not covered by this release's support or compatibility guarantee.
+
 [![CI](https://github.com/fkmott/vmloom/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fkmott/vmloom/actions/workflows/ci.yml)
+[![PyPI version](https://img.shields.io/pypi/v/vmloom)](https://pypi.org/project/vmloom/)
+[![Python versions](https://img.shields.io/pypi/pyversions/vmloom)](https://pypi.org/project/vmloom/)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/)
 [![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
-
-vmloom lets an AI assistant (or you, from the command line) inspect and operate virtual machines through one consistent interface — with permissions the AI cannot raise on its own, a full audit trail, and results that are never reported as successful unless the new state was actually read back.
-
-**v0.1.0 supported scope: VirtualBox and VMware Workstation/Player.** Real-machine validation was performed with VirtualBox and VMware Workstation; VMware Player was not validated separately. Adapters for libvirt/QEMU, Hyper-V and Proxmox VE are experimental and are not covered by this release's support or compatibility guarantee.
 
 ## Why vmloom
 
@@ -35,15 +42,22 @@ vmloom is an **early release**: the interface may still change before 1.0. Only 
 
 ## Install
 
-Requires Python 3.12+ and VirtualBox or VMware Workstation/Player for the supported v0.1.0 experience.
+Requires Python 3.12+. For the supported v0.1.0 experience, use VirtualBox or VMware Workstation/Player.
 
 ```bash
-git clone https://github.com/fkmott/vmloom.git
-cd vmloom
-python -m pip install .             # from the cloned repository; the package is not on PyPI yet
-python -m vmloom init               # detects hypervisors, picks visible VMs, sets the ceiling, runs a self-test
-python -m vmloom doctor             # checks the installation
+pip install vmloom
+vmloom init       # detects hypervisors, picks visible VMs, sets the ceiling, runs a self-test
+vmloom doctor     # checks the installation
 ```
+
+To run vmloom without installing it persistently (requires `uv`):
+
+```bash
+uvx vmloom init
+uvx vmloom doctor
+```
+
+For an MCP client configured to launch via `uvx`, use the manual configuration in [`docs/clients.md`](docs/clients.md) rather than pasting an interpreter path printed by `uvx vmloom init`.
 
 > On Windows machines with application control (Smart App Control), the unsigned `vmloom.exe` launcher can be blocked. Use `python -m vmloom …` instead.
 
@@ -56,6 +70,8 @@ python -m vmloom start "virtualbox:My VM" --dry-run  # shows the exact command, 
 python -m vmloom health
 python -m vmloom client add --target vscode    # connects your AI tool (see docs/clients.md)
 ```
+
+If you chose `uvx`, prefix CLI commands with `uvx vmloom` (for example, `uvx vmloom list --provider virtualbox`). For client integration, use the `uvx` configuration in [`docs/clients.md`](docs/clients.md), rather than running `client add` through `uvx`.
 
 Then ask your assistant: *“List my VMs and tell me which ones look unhealthy.”*
 
@@ -73,6 +89,17 @@ One command writes the MCP entry without touching the rest of the file (a timest
 | Codex | `vmloom client add --target codex` |
 
 Details, scopes and caveats: [`docs/clients.md`](docs/clients.md).
+
+## Development
+
+To work from a clone:
+
+```bash
+git clone https://github.com/fkmott/vmloom.git
+cd vmloom
+python -m pip install -e ".[dev]"
+python -m pytest -q
+```
 
 ## Permissions at a glance
 

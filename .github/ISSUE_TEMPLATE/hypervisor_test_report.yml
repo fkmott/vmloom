@@ -1,0 +1,50 @@
+name: Hypervisor test report
+description: Share an anonymized report from vmloom validate on your hypervisor.
+title: "[Test report]: "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Run `vmloom validate` (without `--live`) and review the report before
+        posting it. Remove personal data such as usernames, VM names, hostnames,
+        file paths, IP addresses, and secrets. Do not include raw logs or tokens.
+  - type: dropdown
+    id: hypervisor
+    attributes:
+      label: Hypervisor
+      options:
+        - VirtualBox
+        - VMware Workstation/Player
+        - libvirt/QEMU (experimental)
+        - Hyper-V (experimental)
+        - Proxmox VE (experimental)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: hypervisor_version
+    attributes:
+      label: Hypervisor version
+    validations:
+      required: true
+  - type: input
+    id: host_system
+    attributes:
+      label: Host operating system and version
+    validations:
+      required: true
+  - type: input
+    id: vmloom_version
+    attributes:
+      label: vmloom version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: validate_output
+    attributes:
+      label: Anonymized output from vmloom validate
+      description: Paste the reviewed report only; remove any remaining personal data.
+      render: text
+    validations:
+      required: true
