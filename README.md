@@ -4,10 +4,9 @@ One MCP server for VirtualBox and VMware (supported in v0.1.0), with experimenta
 
 ```bash
 pip install vmloom
+# Or run without installing (requires uv):
+uvx vmloom
 ```
-
-<!-- ![Animated vmloom demonstration](docs/assets/demo.gif) -->
-<!-- Add the demo GIF supplied by the owner here when it is available. -->
 
 [Français](README.fr.md) · [Documentation](docs/getting-started.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
