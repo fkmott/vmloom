@@ -11,7 +11,7 @@ G = {"a": "11111111-2222-3333-4444-555555555555", "b": "aaaaaaaa-bbbb-cccc-dddd-
 
 
 class World:
-    """Faux VBoxManage dont l'inventaire change d'un test à l'autre."""
+    """Fake VBoxManage whose inventory changes between tests."""
 
     def __init__(self, root: Path):
         self.root, self.vms, self.snaps, self.calls = root, {}, {}, []
@@ -101,15 +101,15 @@ def test_vanished_vm_detected_with_file_evidence_and_audit_check(w, tmp_path):
     w.add("keep", G["a"])
     w.add("gone", G["b"])
     s = svc(w, tmp_path)
-    run(s.vm_health())                                    # relevé de référence
-    del w.vms["gone"]                                     # la VM est désenregistrée, ses fichiers existent encore
+    run(s.vm_health())                                    # Record a baseline.
+    del w.vms["gone"]                                         # The VM is unregistered, but its files still exist.
     res = run(svc(w, tmp_path).vm_health())
     d = res["disappeared"][0]
     assert d["rule"] == "vm_disappeared" and d["status"] == "ko" and "'gone'" in d["evidence"]
     assert "2/2 of its files still exist" in d["evidence"] and "no vmloom action recorded" in d["evidence"]
     assert any("re-register" in n for n in d["next"])
     assert res["summary"]["ko"] == 1
-    # le journal a été mis à jour : le même constat n'est pas répété indéfiniment
+    # The journal was updated; the same finding is not repeated indefinitely.
     assert run(svc(w, tmp_path).vm_health())["disappeared"] == []
 
 
@@ -123,10 +123,10 @@ def test_new_vm_is_reported_as_appeared(w, tmp_path):
 def test_stopped_outside_vmloom_vs_through_vmloom(w, tmp_path):
     w.add("srv", G["a"], state="running")
     run(svc(w, tmp_path).vm_health())
-    w.vms["srv"]["state"] = "poweroff"                    # arrêtée par quelqu'un d'autre
+    w.vms["srv"]["state"] = "poweroff"                    # Stopped by another actor.
     f = rules(run(svc(w, tmp_path).vm_health()), "srv")
     assert f["state_changed"]["status"] == "warn" and "no vmloom stop action" in f["state_changed"]["evidence"]
-    # même séquence de test, mais l'arrêt a été fait via vmloom (audit)
+    # Same test sequence, but vmloom performed the stop (audit).
     w.vms["srv"]["state"] = "running"
     s = svc(w, tmp_path, mode="exec")
     run(s.vm_health())
@@ -178,7 +178,7 @@ def test_provider_failure_is_reported_and_keeps_old_journal(w, tmp_path):
             from vmloom.errors import ExecError
             raise ExecError("exec_failed", code=1, detail="Kernel driver not installed (rc=-1908)")
     res = run(svc(Down(), tmp_path).vm_health())
-    assert res["errors"][0]["issues"] == ["VML-E003"] and res["disappeared"] == []     # panne ≠ disparition
+    assert res["errors"][0]["issues"] == ["VML-E003"] and res["disappeared"] == []     # Failure is not a disappearance.
     assert "virtualbox:" + G["a"] in json.loads((tmp_path / "inventory.json").read_text())["vms"]
 
 
@@ -192,7 +192,7 @@ def test_policy_hides_vms_from_health_and_logs(w, tmp_path):
         run(s.vm_logs("secret"))
 
 
-# ---- journaux de VM -----------------------------------------------------------------------------------
+# ---- VM logs -----------------------------------------------------------------------------------------
 def test_vm_logs_tail_and_errors_only(w, tmp_path):
     w.add("srv", G["a"])
     s = svc(w, tmp_path)

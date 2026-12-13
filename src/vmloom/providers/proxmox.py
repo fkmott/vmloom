@@ -1,10 +1,10 @@
-"""Provider Proxmox VE (API REST, jeton d'API).
+"""Proxmox VE provider (REST API, API token).
 
-Sécurité :
-- le SECRET du jeton vient d'une variable d'environnement (token_env), jamais de la config, jamais des journaux ;
-- seules des routes de la liste blanche et des champs de formulaire connus sont envoyés ;
-- TLS vérifié par défaut ; certificat auto-signé : épinglez l'empreinte SHA-256 (`fingerprint`) ou donnez `ca_file`.
-Écrit d'après la documentation de l'API Proxmox ; NON validé sur un vrai serveur (validated = False).
+Security:
+- The token SECRET comes from an environment variable (`token_env`), never config or logs.
+- Only allowlisted routes and known form fields are sent.
+- TLS verification is enabled by default; for self-signed certificates, pin the SHA-256 fingerprint or set `ca_file`.
+Based on the Proxmox API documentation; NOT validated on a real server (`validated = False`).
 """
 from __future__ import annotations
 import asyncio, hashlib, http.client, json, os, re, ssl, time
@@ -60,16 +60,16 @@ class ProxmoxProvider:
         self.bin = f"@proxmox/{urlparse(self.url).netloc or 'unconfigured'}"
         self._cache: tuple[float, list[dict]] | None = None
         if self.url:
-            HANDLERS[self.bin] = self._handle                  # le secret reste ici, hors des Command / journaux
+            HANDLERS[self.bin] = self._handle                  # Keep the secret here, out of Commands and logs.
 
     def available(self) -> bool:
         return bool(self.url and self.token_id and os.environ.get(self.token_env))
 
-    # ---- transport (stdlib uniquement) --------------------------------------------------------
+    # ---- transport (stdlib only) -------------------------------------------------------------
     def _context(self) -> ssl.SSLContext:
         if self.fingerprint or not self.verify_tls:
             ctx = ssl.create_default_context()
-            ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE      # l'empreinte est vérifiée à la main
+            ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE      # Verify the fingerprint manually.
             return ctx
         return ssl.create_default_context(cafile=self.ca_file) if self.ca_file else ssl.create_default_context()
 
@@ -103,7 +103,7 @@ class ProxmoxProvider:
         method, path, form_json = cmd.args
         if method not in ("GET", "POST", "DELETE") or not _ROUTES.match(path):
             raise ExecError("exec_failed", code=-1, detail=f"route not allowed: {method} {path}")
-        if method == "DELETE" and not re.search(r"/snapshot/[^/]+$", path):       # DELETE : uniquement un snapshot nommé
+        if method == "DELETE" and not re.search(r"/snapshot/[^/]+$", path):       # DELETE only a named snapshot.
             raise ExecError("exec_failed", code=-1, detail=f"route not allowed: {method} {path}")
         if method == "POST" and path.endswith("/rollback") is False and "/snapshot/" in path:
             raise ExecError("exec_failed", code=-1, detail=f"route not allowed: {method} {path}")
@@ -229,7 +229,7 @@ class ProxmoxProvider:
     @staticmethod
     def _snap_ok(name: str) -> str:
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_\-]{0,39}", name or ""):
-            raise VmloomError("invalid_name", name=name)        # Proxmox : lettres, chiffres, _ et -, commence par une lettre
+            raise VmloomError("invalid_name", name=name)        # Proxmox allows letters, digits, _ and -; names must start with a letter.
         return name
 
     async def snapshot_restore(self, vm: str, name: str) -> str:

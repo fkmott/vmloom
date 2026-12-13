@@ -1,4 +1,4 @@
-"""Lecture des listes de snapshots (formats différents selon l'hyperviseur) : noms exacts et snapshot courant."""
+"""Read snapshot lists across provider-specific formats: exact names and current snapshot."""
 from __future__ import annotations
 import re
 
@@ -6,7 +6,7 @@ _VBOX = re.compile(r"^\s*Name:\s*(.+?)\s*\(UUID:\s*[^)]*\)\s*(\*)?\s*$")
 
 
 def parse(lines: list[str]) -> list[tuple[str, bool]]:
-    """-> [(nom, est_le_courant)]. VirtualBox : « Name: x (UUID: ...) * » ; sinon une ligne = un nom."""
+    """Return [(name, is_current)]. VirtualBox uses `Name: x (UUID: ...) *`; otherwise, each line is a name."""
     out = []
     for raw in lines:
         if not raw.strip():

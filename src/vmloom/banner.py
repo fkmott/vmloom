@@ -1,4 +1,4 @@
-"""Bannière ASCII (affichée seulement par l'installateur, jamais par `serve`)."""
+"""ASCII banner shown only by the installer, never by `serve`."""
 
 BANNER = r"""
                   __

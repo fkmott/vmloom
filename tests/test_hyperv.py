@@ -9,7 +9,7 @@ U = {"a": "11111111-2222-3333-4444-555555555555", "b": "aaaaaaaa-bbbb-cccc-dddd-
 
 
 class FakePS:
-    """Faux PowerShell Hyper-V avec état ; reconnaît l'opération grâce au marqueur « # vmloom:<op> »."""
+    """Stateful fake PowerShell Hyper-V; identify operations using the "# vmloom:<op>" marker."""
 
     def __init__(self):
         self.vms = {"web": ["Off", U["a"]], "db": ["Running", U["b"]]}
@@ -54,7 +54,7 @@ def run(c):
 def test_state_mapping_and_json_shapes():
     assert [map_state(s) for s in ("Off", "Running", "Paused", "Saved", "OffCritical", "Starting")] == \
         ["poweroff", "running", "paused", "saved", "aborted", "starting"]
-    assert parse_json_list("") == [] and parse_json_list('{"Name":"x"}') == [{"Name": "x"}]      # PS 5.1 : 1 objet = pas de tableau
+    assert parse_json_list("") == [] and parse_json_list('{"Name":"x"}') == [{"Name": "x"}]      # PowerShell 5.1 returns a scalar for one object.
 
 
 def test_list_info_and_hyperv_availability():
@@ -71,10 +71,10 @@ def test_vm_name_never_goes_into_the_script_and_wildcards_are_refused():
     f = FakePS()
     run(svc(f).vm_start("web"))
     for c in f.calls:
-        assert "web" not in c.args[-1]                                # le nom passe par l'environnement
+        assert "web" not in c.args[-1]                                # The name is passed through the environment.
     assert dict(f.calls[-1].env)["VMLOOM_VM"] == "web"
     with pytest.raises(NotFoundError):
-        run(svc(f).vm_start("*"))                                     # Get-VM -Name * aurait tout visé
+        run(svc(f).vm_start("*"))                                     # Get-VM -Name * would target every VM.
     with pytest.raises(NotFoundError):
         run(svc(f).vm_start("w*"))
 

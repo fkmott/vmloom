@@ -1,5 +1,5 @@
-"""Catalogue d'erreurs connues : un message brut d'hyperviseur -> code, explication, pistes.
-Les motifs viennent de messages réels ; ils peuvent varier selon la version : ils guident, ils ne prouvent pas."""
+"""Catalog of known errors: raw hypervisor message -> code, explanation, and guidance.
+Patterns come from real messages and can vary by version; they guide but do not prove."""
 from __future__ import annotations
 import re
 from dataclasses import dataclass
@@ -158,7 +158,7 @@ CATALOG: list[Issue] = [
 _COMPILED = [(re.compile(i.pattern, re.I), i) for i in CATALOG]
 
 
-_GENERIC = {"VML-E007", "VML-E016"}      # codes génériques : écartés si un code plus précis correspond
+_GENERIC = {"VML-E007", "VML-E016"}      # Generic codes are discarded when a more specific code matches.
 
 
 def find_issues(text: str, limit: int = 3) -> list[Issue]:

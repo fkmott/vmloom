@@ -1,4 +1,4 @@
-"""Provider VirtualBox (VBoxManage). Portage Python des règles du MCP Node d'origine."""
+"""VirtualBox provider (`VBoxManage`), ported from the original Node MCP rules."""
 from __future__ import annotations
 import asyncio, json, os, re, shutil
 
@@ -71,7 +71,7 @@ _IPV4 = r"(\d{1,3}(?:\.\d{1,3}){3})"
 
 
 def parse_guest_ips(out: str) -> list[str]:
-    """Deux formats de `guestproperty enumerate` : ancien « Name: ..., value: 1.2.3.4, ... » et VirtualBox 7.2 « /…/V4/IP = '1.2.3.4' @ date flags »."""
+    """Parse both `guestproperty enumerate` formats: legacy `Name: ..., value: 1.2.3.4, ...` and VirtualBox 7.2 `/.../V4/IP = '1.2.3.4' @ date flags`."""
     return re.findall(rf"value:\s*{_IPV4}", out) + re.findall(rf"/V4/IP\s*=\s*'{_IPV4}'", out)
 
 
@@ -112,7 +112,7 @@ class VirtualBoxProvider:
 
     async def list_vms(self) -> list[VM]:
         async def one(name: str, uuid: str) -> VM:
-            if name == "<inaccessible>":                 # VBoxManage ne donne ni nom ni détails : on la signale quand même
+            if name == "<inaccessible>":                 # VBoxManage returns no name or details; still report the VM.
                 return VM(id=uuid, name=f"<inaccessible:{uuid[:8]}>", provider=self.name, state="inaccessible")
             info = await self._out("showvminfo", name, "--machinereadable")
             return VM(id=uuid, name=name, provider=self.name, state=read_info_value(info, "VMState"))
@@ -120,7 +120,7 @@ class VirtualBoxProvider:
 
     async def info(self, vm: str) -> VM:
         name, uuid = await self._resolve(vm)
-        if name == "<inaccessible>":                     # VBoxManage ne sait pas décrire une VM inaccessible
+        if name == "<inaccessible>":                     # VBoxManage cannot describe an inaccessible VM.
             return VM(id=uuid, name=f"<inaccessible:{uuid[:8]}>", provider=self.name, state="inaccessible")
         return summarize(name, uuid, await self._out("showvminfo", name, "--machinereadable"))
 
@@ -197,6 +197,6 @@ class VirtualBoxProvider:
         return f'Snapshot "{name}" deleted for "{vm_name}".'
 
     async def current_snapshot(self, vm: str) -> str | None:
-        """Le snapshot « courant » est marqué d'une * dans la liste de VBoxManage."""
+        """The current snapshot is marked with an asterisk in VBoxManage's list."""
         from ..snapshots import current
         return current(await self.snapshot_list(vm))

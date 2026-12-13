@@ -1,16 +1,23 @@
 # vmloom
 
-**Un serveur MCP de virtualisation conçu pour des agents IA qui doivent rester sous contrôle.**
+Un seul serveur MCP pour VirtualBox et VMware (pris en charge en v0.1.0), avec des adaptateurs expérimentaux pour libvirt/QEMU, Hyper-V et Proxmox ; l'IA ne voit que trois méta-outils au lieu de 26 outils distincts, avec un plafond de permissions que seul un humain peut relever et des résultats marqués `verified`, `completed_unverified` ou `planned`.
+
+```bash
+pip install vmloom
+```
+
+<!-- ![Démonstration animée de vmloom](docs/assets/demo.gif) -->
+<!-- Ajouter ici le GIF fourni par le propriétaire lorsqu'il sera disponible. -->
 
 [English](README.md) · [Documentation](docs/fr/demarrage.md) · [Sécurité](SECURITY.md) · [Journal des changements](CHANGELOG.md)
 
+**Périmètre pris en charge en v0.1.0 : VirtualBox et VMware Workstation/Player.** Les essais sur machine réelle ont été effectués avec VirtualBox et VMware Workstation ; VMware Player n'a pas été validé séparément. Les adaptateurs libvirt/QEMU, Hyper-V et Proxmox VE sont expérimentaux et ne sont pas couverts par la garantie de cette version.
+
 [![CI](https://github.com/fkmott/vmloom/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fkmott/vmloom/actions/workflows/ci.yml)
+[![Version PyPI](https://img.shields.io/pypi/v/vmloom)](https://pypi.org/project/vmloom/)
+[![Versions Python](https://img.shields.io/pypi/pyversions/vmloom)](https://pypi.org/project/vmloom/)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/)
 [![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
-
-vmloom permet à un assistant IA (ou à vous, en ligne de commande) d'inspecter et de piloter des machines virtuelles par une interface unique — avec des permissions que l'IA ne peut pas relever seule, un journal d'audit complet, et des résultats jamais annoncés comme réussis tant que le nouvel état n'a pas été relu.
-
-**Périmètre pris en charge en v0.1.0 : VirtualBox et VMware Workstation/Player.** Les essais sur machine réelle ont été effectués avec VirtualBox et VMware Workstation ; VMware Player n'a pas été validé séparément. Les adaptateurs libvirt/QEMU, Hyper-V et Proxmox VE sont expérimentaux et ne sont pas couverts par la garantie de cette version.
 
 ## Pourquoi vmloom
 
@@ -35,15 +42,22 @@ vmloom est une **première version** : l'interface peut encore évoluer avant la
 
 ## Installation
 
-Python 3.12+ et VirtualBox ou VMware Workstation/Player sont requis pour l'expérience prise en charge en v0.1.0.
+Python 3.12+ est requis. Pour l'expérience prise en charge en v0.1.0, utilisez VirtualBox ou VMware Workstation/Player.
 
 ```bash
-git clone https://github.com/fkmott/vmloom.git
-cd vmloom
-python -m pip install .             # depuis le dépôt cloné ; le paquet n'est pas encore publié sur PyPI
-python -m vmloom installer          # détecte les hyperviseurs, choisit les VM visibles, fixe le plafond, fait un auto-test
-python -m vmloom diagnostic         # vérifie l'installation
+pip install vmloom
+vmloom installer       # détecte les hyperviseurs, choisit les VM visibles, fixe le plafond, fait un auto-test
+vmloom diagnostic      # vérifie l'installation
 ```
+
+Pour lancer vmloom sans l'installer de façon permanente (nécessite `uv`) :
+
+```bash
+uvx vmloom installer
+uvx vmloom diagnostic
+```
+
+Pour qu'un client MCP lance vmloom via `uvx`, utilisez la configuration manuelle de [`docs/clients.md`](docs/clients.md), plutôt que de coller le chemin d'interpréteur affiché par `uvx vmloom installer`.
 
 > Sur un PC Windows avec contrôle d'application (Smart App Control), le lanceur non signé `vmloom.exe` peut être bloqué. Utilisez `python -m vmloom …`.
 
@@ -56,6 +70,8 @@ python -m vmloom demarrer "virtualbox:Ma VM" --dry-run  # montre la commande exa
 python -m vmloom sante
 python -m vmloom client add --target vscode    # connecte votre outil d'IA (voir docs/clients.md)
 ```
+
+Si vous avez choisi `uvx`, préfixez les commandes CLI avec `uvx vmloom` (par exemple `uvx vmloom lister --provider virtualbox`). Pour connecter un client, suivez la configuration `uvx` de [`docs/clients.md`](docs/clients.md) au lieu d'exécuter `client add` via `uvx`.
 
 Demandez ensuite à votre assistant : *« Liste mes VM et dis-moi lesquelles semblent en mauvais état. »*
 
@@ -73,6 +89,17 @@ Une commande écrit l'entrée MCP sans toucher au reste du fichier (une sauvegar
 | Codex | `vmloom client add --target codex` |
 
 Détails, portées et réserves : [`docs/clients.md`](docs/clients.md).
+
+## Développement
+
+Pour travailler depuis un clone :
+
+```bash
+git clone https://github.com/fkmott/vmloom.git
+cd vmloom
+python -m pip install -e ".[dev]"
+python -m pytest -q
+```
 
 ## Permissions en bref
 

@@ -1,9 +1,9 @@
-"""Provider libvirt / QEMU / KVM (via la CLI `virsh`).
+"""libvirt / QEMU / KVM provider (through the `virsh` CLI).
 
-URI fixée dans la config (jamais par l'IA) : qemu:///system (défaut), qemu:///session, qemu+ssh://user@hôte/system,
-test:///default (hyperviseur factice de libvirt, utile pour les tests).
-Validé contre les VRAIES sorties de `virsh` (pilote de test libvirt) ; pas encore sur un vrai QEMU/KVM : validated = False.
-`virsh` n'existe pas en natif sous Windows : utiliser un hôte distant (qemu+ssh://) ou WSL.
+The URI is fixed in config, never by AI: qemu:///system (default), qemu:///session, qemu+ssh://user@host/system,
+or test:///default (libvirt's fake test hypervisor).
+Validated against real `virsh` output using libvirt's test driver, but not yet on real QEMU/KVM (`validated = False`).
+`virsh` is not natively available on Windows; use a remote host (qemu+ssh://) or WSL.
 """
 from __future__ import annotations
 import asyncio, os, re, shutil
@@ -58,7 +58,7 @@ class LibvirtProvider:
         self.uri = o.get("uri") or "qemu:///system"
         if not valid_uri(self.uri):
             raise VmloomError("libvirt_bad_uri", uri=self.uri)
-        self.local = "://" in self.uri and self.uri.split("://", 1)[1].startswith("/")  # qemu:///… = hôte local
+        self.local = "://" in self.uri and self.uri.split("://", 1)[1].startswith("/")  # qemu:///... means a local host.
 
     def available(self) -> bool:
         return bool(shutil.which(self.bin)) or os.path.exists(self.bin)
@@ -124,7 +124,7 @@ class LibvirtProvider:
     async def guest_ips(self, vm: str) -> list[str]:
         await self._dominfo(vm)
         ips: list[str] = []
-        for extra in ((), ("--source", "agent")):          # bail DHCP d'abord, puis agent invité QEMU
+        for extra in ((), ("--source", "agent")):          # Try the DHCP lease first, then the QEMU guest agent.
             try:
                 out = await self._out("domifaddr", vm, *extra)
             except ExecError:
@@ -194,5 +194,5 @@ class LibvirtProvider:
         try:
             out = await self._out("snapshot-current", vm, "--name")
         except ExecError:
-            return None                       # « no current snapshot »
+            return None                       # virsh reports "no current snapshot".
         return out.strip() or None

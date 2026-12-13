@@ -1,7 +1,7 @@
-"""`vmloom validate` : série de vérifications sur de vraies machines, rapport anonymisé.
+"""`vmloom validate`: run checks on real machines and write an anonymized report.
 
-Phase passive : lecture seule (inventaire, infos, snapshots, simulations).
-Phase active (optionnelle, confirmée) : uniquement sur des VM jetables `vmloom-test-*`.
+Passive phase: read-only inventory, details, snapshots, and simulations.
+Optional, confirmed active phase: only on disposable `vmloom-test-*` VMs.
 """
 from __future__ import annotations
 import asyncio, datetime as dt, getpass, glob, json, platform, re, socket, sys, tempfile, time
@@ -21,9 +21,9 @@ from .installer import symbols
 from .providers import PROVIDERS
 from .service import Service
 
-GUEST_READY_WAIT_S = 90          # attente maximale d'un signe de vie de l'invité
-GUEST_FALLBACK_DELAY_S = 20       # délai fixe si l'invité ne donne aucun signe
-GRACEFUL_WAIT_S = 90              # arrêt propre : attente totale (avec un renvoi à mi-parcours)
+GUEST_READY_WAIT_S = 90          # Maximum wait for a guest to signal that it is ready.
+GUEST_FALLBACK_DELAY_S = 20       # Fixed delay if the guest gives no signal.
+GRACEFUL_WAIT_S = 90              # Graceful shutdown: total wait, with one retry halfway through.
 
 _GUID = re.compile(r"\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\b")
 _MAC = re.compile(r"\b(?:[0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}\b")
@@ -34,7 +34,7 @@ _NIX_USER = re.compile(r"(/home/|/Users/)[^/\s\"']+")
 
 
 class Sanitizer:
-    """Masque noms de VM, identifiants, utilisateur, machine, chemins personnels, MAC et IP."""
+    """Mask VM names, IDs, user and host names, personal paths, MAC addresses, and IP addresses."""
 
     def __init__(self):
         self.aliases: dict[str, str] = {}
@@ -113,7 +113,7 @@ class Validator:
         except VmloomError as e:
             self._add(provider, name, "ko", str(e), t0)
             return None
-        except Exception as e:  # une étape ne doit jamais arrêter la suite
+        except Exception as e:  # One failed step must not stop the remaining checks.
             self._add(provider, name, "ko", f"{type(e).__name__}: {e}", t0)
             return None
         status, detail = fmt(res) if fmt else ("ok", "")
@@ -136,7 +136,7 @@ class Validator:
                      **({"verify_timeout_s": 0} if self.wait_scale == 0 else {}))
         return Service(cfg, rec, source="validate")
 
-    # ---- déroulé ---------------------------------------------------------------------
+    # ---- run sequence ----------------------------------------------------------------
     async def run(self, active: bool, yes: bool, only: str | None, interactive: bool) -> int:
         stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
         root = self.out_dir / f"valider-{stamp}"
@@ -197,7 +197,7 @@ class Validator:
         return self._write(root)
 
     def _register_all(self, vms: list[dict]) -> None:
-        """Masque le nom affiché ET les noms de dossier/fichier qui en dérivent (ex. dossier « Debian » pour une VM « Debian 12 »)."""
+        """Mask the display name and derived folder/file names (e.g. folder "Debian" for a VM named "Debian 12")."""
         parents: dict[str, int] = {}
         for v in vms:
             if str(v["id"]).lower().endswith((".vmx", ".vbox")):
@@ -208,7 +208,7 @@ class Validator:
             if vid.lower().endswith((".vmx", ".vbox")):
                 pp = Path(vid.replace("\\", "/"))
                 self.san.register(pp.stem)
-                if parents.get(pp.parent.name) == 1:         # dossier propre à la VM (pas un dossier commun)
+                if parents.get(pp.parent.name) == 1:         # This folder belongs only to this VM, not a shared folder.
                     self.san.register(pp.parent.name)
 
     async def _info_checks(self, ro: Service, provider: str, vms: list[dict]) -> None:
@@ -252,7 +252,7 @@ class Validator:
         c = self.c
         c.print(f"\n[bold]{t('val_phase_active', self.lang)}[/bold]")
         plan: list[tuple[str, str]] = []
-        if self.chosen:                                    # VM choisies par l'humain : nom exact, jamais un motif large
+        if self.chosen:                                    # Human-selected VMs: exact names, never broad patterns.
             names = [r.split(":", 1)[1] if r.split(":", 1)[0] in PROVIDERS else r for r in self.chosen]
             act = self._svc(rec, "exec", [glob.escape(n) for n in names], audit)
             for ref in self.chosen:
@@ -294,7 +294,7 @@ class Validator:
         if not yes:
             confirmed = False
             if interactive:
-                if self.chosen:                           # confirmation FORTE : taper le nom exact de la VM
+                if self.chosen:                           # Strong confirmation: type the exact VM name.
                     from rich.prompt import Prompt
                     confirmed = all(Prompt.ask(t("val_type_name", self.lang, vm=vm), console=c).strip() == vm for _, vm in plan)
                 else:
@@ -310,7 +310,7 @@ class Validator:
         ref = f"{provider}:{vm}"
         caps = PROVIDERS[provider].capabilities
         stamp = dt.datetime.now().strftime("%Y%m%d-%H%M")
-        # Le snapshot d'abord : VirtualBox l'exige VM éteinte (VMware l'accepte aussi à chaud).
+        # Take the snapshot first: VirtualBox requires a powered-off VM (VMware also allows this while running).
         await self._step(provider, "snapshot_take", lambda: act.snapshot_take(ref, f"vmloom-check-{stamp}"))
         self.snapshots.append((provider, vm, f"vmloom-check-{stamp}"))
         await self._step(provider, "snapshot_list_after", lambda: act.snapshot_list(ref),
@@ -333,7 +333,7 @@ class Validator:
         t0 = time.monotonic()
         await self._step(provider, "shutdown_graceful", lambda: act.vm_shutdown(ref))
         done = await self._wait_off(act, ref, GRACEFUL_WAIT_S / 2)
-        if not done:                                       # le bouton ACPI peut être ignoré si l'invité n'écoutait pas encore : on le renvoie une fois
+        if not done:                                       # ACPI may be ignored before the guest is ready; retry once.
             await self._step(provider, "shutdown_graceful_retry", lambda: act.vm_shutdown(ref))
             done = await self._wait_off(act, ref, GRACEFUL_WAIT_S / 2)
         if done:
@@ -354,8 +354,8 @@ class Validator:
             return False
 
     async def _wait_guest_ready(self, act: Service, ref: str, provider: str, caps) -> bool:
-        """Un arrêt propre demandé trop tôt est ignoré par l'invité (constaté pendant un essai VirtualBox).
-        On attend un signe de vie (IP annoncée par l'hyperviseur) ; à défaut, un délai fixe, et on le note."""
+        """A graceful shutdown requested too early may be ignored by the guest (observed during a VirtualBox trial).
+        Wait for a readiness signal (an IP reported by the hypervisor); otherwise use a fixed delay and record it."""
         t0 = time.monotonic()
         if "guest.ip" in caps:
             end = time.monotonic() + GUEST_READY_WAIT_S * self.wait_scale

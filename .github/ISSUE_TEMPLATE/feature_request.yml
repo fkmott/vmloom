@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest an improvement to vmloom.
+title: "[Feature]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem or need would this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like vmloom to do?
+      description: Describe the outcome, not only a preferred implementation.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+  - type: input
+    id: provider
+    attributes:
+      label: Relevant hypervisor or client, if any
+      placeholder: "VirtualBox, VMware, Claude Code, etc."
+    validations:
+      required: false

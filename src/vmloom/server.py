@@ -12,13 +12,13 @@ from .sandbox import BuiltinSandboxProvider
 from .service import Service
 
 _PROBE: tuple[bool, str | None] | None = None
-PROBE_TIMEOUT_S = 5.0                 # Monty qui marche répond en moins d'une seconde ; au-delà, c'est bloqué
-PROBE_TTL_S = 24 * 3600               # le résultat est gardé ~24 h (fichier de données)
+PROBE_TIMEOUT_S = 5.0                 # A working Monty responds in under a second; longer likely means it is blocked.
+PROBE_TTL_S = 24 * 3600               # Keep the result for about 24 hours in the data directory.
 PROBE_FILE = "monty-probe.json"
 
 
 def _fingerprint() -> str:
-    """Le cache ne vaut que pour CE Python et CETTE version de fastmcp (sinon on re-teste)."""
+    """The cache is valid only for this Python executable and fastmcp version."""
     try:
         from fastmcp import __version__ as fv
     except Exception:
@@ -44,13 +44,13 @@ def _cache_write(cache_dir, ok: bool, reason: str | None, now: float) -> None:
         (cache_dir / PROBE_FILE).write_text(json.dumps(
             {"ok": ok, "reason": reason, "at": now, "fingerprint": _fingerprint()}), encoding="utf-8")
     except OSError:
-        pass                                  # un cache illisible ou non inscriptible ne doit jamais gêner le démarrage
+        pass                                  # An unreadable or unwritable cache must never block startup.
 
 
 def probe_monty(timeout: float = PROBE_TIMEOUT_S, refresh: bool = False, cache_dir=None,
                 now: float | None = None) -> tuple[bool, str | None]:
-    """Essaie VRAIMENT de lancer le bac à sable Monty (dans un fil à part : fonctionne même dans une boucle asyncio).
-    Résultat mémorisé en mémoire ET dans `cache_dir/monty-probe.json` (~24 h) : pas de 15 s d'attente à chaque démarrage."""
+    """Actually launch the Monty sandbox in a separate thread, including from an asyncio loop.
+    Cache the result in memory and in `cache_dir/monty-probe.json` for about 24 hours to avoid repeated startup delays."""
     import time
     global _PROBE
     now = time.time() if now is None else now
@@ -72,7 +72,7 @@ def probe_monty(timeout: float = PROBE_TIMEOUT_S, refresh: bool = False, cache_d
         with ThreadPoolExecutor(max_workers=1) as ex:
             ok = ex.submit(work).result(timeout + 2)
         _PROBE = (bool(ok), None if ok else "unexpected result")
-    except Exception as e:                      # blocage Windows, binaire absent, délai dépassé...
+    except Exception as e:                      # Windows block, missing executable, timeout, etc.
         detail = str(e).strip()
         if isinstance(e, (TimeoutError, asyncio.TimeoutError)) or not detail:
             detail = (f"no answer from Monty within {timeout:g} s (usually Windows application control blocking monty.exe)"
@@ -84,7 +84,7 @@ def probe_monty(timeout: float = PROBE_TIMEOUT_S, refresh: bool = False, cache_d
 
 
 def pick_sandbox(cfg):
-    """(fournisseur, nom, raison du repli)."""
+    """Return (provider, name, fallback reason)."""
     pref = cfg.sandbox
     if pref == "builtin":
         return BuiltinSandboxProvider(), "builtin", None

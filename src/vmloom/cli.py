@@ -1,4 +1,4 @@
-"""CLI bilingue FR/EN : même commande sous son nom anglais et son alias français."""
+"""Bilingual FR/EN CLI with English command names and French aliases."""
 from __future__ import annotations
 import asyncio, json, os, sys
 from pathlib import Path
@@ -215,7 +215,7 @@ def snapshot_take_cmd(vm: str, name: str, dry_run: bool = DRY, json_: bool = JSO
 
 
 def _confirm_destructive(svc: Service, vm: str, name: str, action_key: str, yes: bool) -> str:
-    """Retaper le NOM EXACT de la VM (comme `permissions --set`), sauf --yes explicite (scripts)."""
+    """Require the exact VM name again, like `permissions --set`, unless scripts pass --yes."""
     shown = _run(svc.vm_info(vm))["vm"]["name"]
     if yes:
         return shown
@@ -261,7 +261,7 @@ def _set_ceiling(cfg: Config, level: str) -> None:
         typer.echo(t("perm_same", LANG, mode=level))
         return
     tty = _is_tty()
-    if LEVELS[level] > LEVELS[current]:                      # MONTER : humain devant un terminal
+    if LEVELS[level] > LEVELS[current]:                          # Raise permissions only with a human at the terminal.
         if not tty:
             typer.echo(t("perm_need_tty", LANG), err=True)
             raise typer.Exit(1)
@@ -599,7 +599,7 @@ def plan_apply_cmd(plan_id: str):
     raise typer.Exit(0 if job["status"] == "done" else 1)
 
 
-# ---- invité --------------------------------------------------------------------------------------------------
+# ---- guest ---------------------------------------------------------------------------------------------------
 guest_app = typer.Typer(no_args_is_help=True, help="Inside the VMs / À l'intérieur des VM")
 app.add_typer(guest_app, name="guest")
 
@@ -675,7 +675,7 @@ def skills_list_cmd():
         typer.echo(f'/{sk["name"]:<20} {sk["desc"]["fr" if LANG == "fr" else "en"]}')
 
 
-# ---- essai guidé sur SA VM -------------------------------------------------------------------------------------
+# ---- guided trial on the user's own VM -----------------------------------------------------------------------
 @command("trial", "cli_trial")
 def trial_cmd(vm: str = typer.Argument(None, help='VM name or provider:name / nom ou fournisseur:nom'),
               out: Path = typer.Option(None, "--out")):

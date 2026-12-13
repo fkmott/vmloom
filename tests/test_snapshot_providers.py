@@ -1,4 +1,4 @@
-"""Commandes exactes de restauration / suppression de snapshot pour VMware, libvirt, Hyper-V et Proxmox (faux outils)."""
+"""Exact snapshot restore/delete commands for VMware, libvirt, Hyper-V, and Proxmox (fake tools)."""
 import asyncio, json
 import pytest
 
@@ -59,11 +59,11 @@ def test_hyperv_restore_delete_use_env_name_and_exact_check():
     r = run(s.snapshot_delete("web", "v2", confirm="web"))
     assert r["status"] == "verified" and f.snaps["web"] == ["base"]
     r2 = run(s.snapshot_restore("web", "base", confirm="web"))
-    assert r2["status"] == "completed_unverified"                       # Hyper-V ne dit pas quel est le snapshot courant
+    assert r2["status"] == "completed_unverified"                       # Hyper-V does not report the current snapshot.
     script = [c for c in f.calls if c.mutating][-1]
-    assert "VMLOOM_SNAP" in script.args[-1] and "base" not in script.args[-1]      # le nom ne passe jamais dans le script
+    assert "VMLOOM_SNAP" in script.args[-1] and "base" not in script.args[-1]      # Never interpolate the name into the script.
     with pytest.raises(VmloomError):
-        run(s.snapshot_delete("web", "v*", confirm="web"))                        # pas de caractère générique
+        run(s.snapshot_delete("web", "v*", confirm="web"))                        # Wildcards are not allowed.
 
 
 # ---- Proxmox --------------------------------------------------------------------------------------------------
@@ -98,7 +98,7 @@ def test_proxmox_route_allowlist_stays_tight():
     for method, path in bad:
         with pytest.raises(ExecError):
             run(p._handle(Command(p.bin, (method, path, "{}"))))
-    for method, path in ok:                                  # autorisée par la liste blanche : l'échec ne peut venir que du réseau
+    for method, path in ok:                                  # Allowlisted; any failure can only be a network failure.
         with pytest.raises(ExecError) as e:
             run(p._handle(Command(p.bin, (method, path, "{}"), timeout=0.2)))
         assert "route not allowed" not in str(e.value)
@@ -123,10 +123,10 @@ def test_vmware_restore_delete_commands(world):
     fake.run = run_
     s = vmw_svc(world, "full")
     r = run(s.snapshot_restore("off", "base", confirm="off"))
-    assert r["status"] == "completed_unverified"                         # vmrun ne donne pas le snapshot courant
+    assert r["status"] == "completed_unverified"                         # vmrun does not report the current snapshot.
     cmds = [c for c in fake.mutating]
     assert any("revertToSnapshot" in c and c.endswith("base") for c in cmds)
     d = run(s.snapshot_delete("off", "v2", dry_run=True))
     assert d["status"] == "planned" and "deleteSnapshot" in d["would_run"][0]
     with pytest.raises(VmloomError):
-        run(s.snapshot_restore("web-1", "base", confirm="web-1"))            # VM en marche : refusé
+        run(s.snapshot_restore("web-1", "base", confirm="web-1"))            # Powered-on VM: rejected.

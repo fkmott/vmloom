@@ -40,7 +40,7 @@ networkctl
 
 
 class FakeHost:
-    """Faux hyperviseur VirtualBox + faux ssh dans le même exécuteur."""
+    """Fake VirtualBox hypervisor and fake SSH in the same executor."""
 
     def __init__(self, ssh_out=OUT, ssh_error=None, ips="Name: /VirtualBox/GuestInfo/Net/0/V4/IP, value: 172.16.0.5, timestamp: 1, flags:"):
         self.calls, self.ssh_out, self.ssh_error, self.ips = [], ssh_out, ssh_error, ips
@@ -111,7 +111,7 @@ def test_inspect_runs_one_fixed_command_with_safe_ssh_options(tmp_path):
     res = run(svc(h, tmp_path).guest_inspect("srv"))
     assert res["target"] == {"host": "172.16.0.5", "user": "vmloom", "port": 22} and res["guest"]["gateway"] == "172.16.0.1"
     (c,) = h.ssh_calls()
-    assert c.args[-1] == INSPECT                                    # commande figée : rien ne vient de l'appelant
+    assert c.args[-1] == INSPECT                                    # Fixed command; no caller-supplied command text.
     a = " ".join(c.args)
     for must in ("BatchMode=yes", "PasswordAuthentication=no", "IdentitiesOnly=yes", "StrictHostKeyChecking=accept-new",
                  "known_hosts", "vmloom@172.16.0.5"):
@@ -166,9 +166,9 @@ def test_probes_are_validated_and_lab_only(tmp_path):
         with pytest.raises(VmloomError):
             run(s.guest_probe("srv", "ping", bad))
     with pytest.raises(VmloomError):
-        run(s.guest_probe("srv", "tcp", "8.8.8.8", 53))                 # IP publique refusée
+        run(s.guest_probe("srv", "tcp", "8.8.8.8", 53))                 # Public IP rejected.
     with pytest.raises(VmloomError):
-        run(s.guest_probe("srv", "tcp", "example.com", 443))            # nom public refusé
+        run(s.guest_probe("srv", "tcp", "example.com", 443))            # Public hostname rejected.
     with pytest.raises(VmloomError):
         run(s.guest_probe("srv", "tcp", "10.0.0.1", 99999))
     with pytest.raises(VmloomError):
@@ -195,12 +195,12 @@ def test_prepare_creates_key_only_when_a_human_asks(tmp_path):
     h = FakeHost()
     s = svc(h, tmp_path, key=False)
     with pytest.raises(VmloomError):
-        run(s.guest_prepare("srv", create_key=False))                   # l'IA ne crée jamais d'identifiants
+        run(s.guest_prepare("srv", create_key=False))                   # AI never creates credentials.
     res = run(s.guest_prepare("srv", create_key=True))
     assert res["key_created"] is True and res["public_key"].startswith("ssh-ed25519") and res["detected_ips"] == ["172.16.0.5"]
     joined = "\n".join(res["steps"]["debian_ubuntu"])
     assert "no-port-forwarding" in joined and "sudo useradd" in joined and "NOPASSWD" not in joined and "sudoers" not in joined
-    assert "PRIVATE" not in json.dumps(res)                              # la clé privée ne sort jamais
+    assert "PRIVATE" not in json.dumps(res)                              # The private key is never returned.
 
 
 def test_ip_discovery_for_every_hypervisor_output_format():
@@ -223,12 +223,12 @@ def test_ip_discovery_for_every_hypervisor_output_format():
             if op == "list":
                 return Result('[{"Id":"1","Name":"d","State":"Running"}]')
             return Result('["192.168.0.5","fe80::1"]')
-    assert run(HyperVProvider(H()).guest_ips("d")) == ["192.168.0.5"]            # IPv6 déjà écartée
+    assert run(HyperVProvider(H()).guest_ips("d")) == ["192.168.0.5"]            # IPv6 was already filtered out.
     assert usable_ipv4(["192.168.0.5", "fe80::1"]) == ["192.168.0.5"]
 
 
 def test_virtualbox_7_2_guestproperty_format_and_stale_ips_of_a_saved_vm(tmp_path):
-    """Régression sur la sortie VirtualBox 7.2.22 : format « = 'ip' @ date » et IP périmées d'une VM sauvegardée."""
+    """Regression test for VirtualBox 7.2.22 output: "= 'ip' @ date" format and stale IPs from a saved VM."""
     from vmloom.providers.virtualbox import parse_guest_ips
     real = ("/VirtualBox/GuestInfo/Net/0/V4/IP = '192.168.56.101' @ 2026-12-05T20:30:01.221Z TRANSIENT, TRANSRESET\n"
             "/VirtualBox/GuestInfo/Net/1/V4/IP = '10.0.2.15'   @ 2026-12-05T20:30:01.233Z TRANSIENT, TRANSRESET\n")

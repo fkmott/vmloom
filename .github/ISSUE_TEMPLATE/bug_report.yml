@@ -1,0 +1,58 @@
+name: Bug report
+description: Report a reproducible problem with vmloom.
+title: "[Bug]: "
+body:
+  - type: input
+    id: vmloom_version
+    attributes:
+      label: vmloom version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: hypervisor
+    attributes:
+      label: Hypervisor
+      options:
+        - VirtualBox
+        - VMware Workstation/Player
+        - libvirt/QEMU (experimental)
+        - Hyper-V (experimental)
+        - Proxmox VE (experimental)
+        - Other or none
+    validations:
+      required: true
+  - type: input
+    id: hypervisor_version
+    attributes:
+      label: Hypervisor version
+      placeholder: "For example, 7.x"
+    validations:
+      required: false
+  - type: input
+    id: system
+    attributes:
+      label: Host operating system and version
+      placeholder: "For example, Windows 11"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include the command and concise, relevant output. Remove personal data and secrets.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. ...\n2. ..."
+    validations:
+      required: false

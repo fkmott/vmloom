@@ -3,14 +3,14 @@ from .i18n import t
 
 
 class VmloomError(Exception):
-    """Erreur portant une clé de message + paramètres (traduisible côté humain)."""
+    """Error carrying a message key and parameters (localized for human-facing output)."""
 
     def __init__(self, key: str, **params):
         self.key, self.params = key, params
-        super().__init__(t(key, "en", **params))  # MCP/LLM : toujours anglais, stable
+        super().__init__(t(key, "en", **params))  # MCP/LLM output is always stable English.
 
     def localized(self, lang: str) -> str:
-        """Message pour un humain (CLI) : utilise la variante '<clé>_cli' si elle existe."""
+        """Return a human-facing CLI message, using the '<key>_cli' variant when available."""
         from .i18n import MESSAGES
         key = self.key + "_cli"
         if key not in MESSAGES["en"]:
@@ -29,7 +29,7 @@ class ConfigError(VmloomError): ...
 
 
 class HintedExecError(ExecError):
-    """Échec de commande reconnu par le catalogue (diagnostics.py) : message + code + piste."""
+    """Command failure recognized by the catalog (diagnostics.py): message, code, and guidance."""
 
     def __init__(self, base: ExecError, issues):
         self.base, self.issues = base, issues

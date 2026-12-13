@@ -1,5 +1,5 @@
-"""Couche métier unique : garde-fou + audit + dry-run + limite de modifications.
-Le MCP (donc le Code Mode) et la CLI passent tous par ici : mêmes règles pour tout le monde."""
+"""Single business-logic layer for safeguards, audit, dry runs, and mutation limits.
+Both MCP (including Code Mode) and the CLI use this layer and share the same rules."""
 from __future__ import annotations
 import asyncio, contextvars, re, time, uuid
 from pathlib import Path
@@ -19,11 +19,11 @@ from . import snapshots as SN
 
 _PLAN = contextvars.ContextVar("vmloom_plan", default=None)
 
-# état attendu après chaque action (None = non vérifiable par simple lecture d'état)
+# Expected state after each action (None means state cannot be verified by reading it).
 EXPECTED = {"start": ["running"], "poweroff": ["poweroff", "aborted"], "pause": ["paused"],
             "resume": ["running"], "save_state": ["saved", "poweroff"]}
 
-# méthode du provider -> capacité requise
+# Provider method -> required capability.
 CAPABILITY = {
     "start": "power", "shutdown": "power", "poweroff": "power",
     "pause": "pause", "resume": "pause", "save_state": "save_state",
@@ -205,7 +205,7 @@ class Service:
         found = [one] if one else find_issues(query or "", limit=5)
         return {"matches": [describe(i, "en") for i in found], "known_codes": len(__import__("vmloom.diagnostics", fromlist=["CATALOG"]).CATALOG)}
 
-    # ---- invité ---------------------------------------------------------------------------------
+    # ---- guest ----------------------------------------------------------------------------------
     def _ssh(self) -> SshChannel:
         d = self.cfg.data_dir
         if d is None:
@@ -225,7 +225,7 @@ class Service:
         async def fn(provs, prov_name, name):
             p = await self._pick(provs, prov_name, name)
             state = (await p.info(name)).state
-            if state and state != "running":          # une VM sauvegardée/en pause garde d'anciennes propriétés : IP périmées
+            if state and state != "running":          # Saved or paused VMs may retain stale properties such as IP addresses.
                 return {"vm": name, "provider": p.name, "ips": [], "hint": f"VM is {state}: no live IP (it must be running)"}
             ips = await self._ips(p, name)
             return {"vm": name, "provider": p.name, "ips": ips,
@@ -286,7 +286,7 @@ class Service:
             return res
         return await self._call("guest_prepare", "read", fn, ref=vm, mutation=False)
 
-    # ---- plans et tâches ----------------------------------------------------------------------
+    # ---- plans and jobs -----------------------------------------------------------------------
     def _store(self) -> P.Store:
         return P.Store(self.cfg.data_dir)
 
@@ -315,7 +315,7 @@ class Service:
         ref = f'{plan["provider"]}:{plan["vm"]}'
 
         async def fn(provs, prov_name, name):
-            P.applicable(store.load_plan(plan_id))                      # approuvé, intact, non expiré, jamais appliqué
+            P.applicable(store.load_plan(plan_id))                      # Approved, unchanged, not expired, and not yet applied.
             key = ref
             if key in self._locks:
                 raise VmloomError("job_conflict", vm=name, job=self._locks[key])
@@ -372,7 +372,7 @@ class Service:
                 try:
                     rec["detail"] = await self._exec_step(ref, plan["vm"], step, job)
                     rec["status"] = "ok"
-                except Exception as e:                       # étape échouée : on s'arrête, on ne continue JAMAIS
+                except Exception as e:                       # Stop after a failed step; NEVER continue.
                     rec["status"], rec["detail"] = "failed", str(e)[:300]
                     job["status"], job["error"] = "failed", f'step {i + 1} ({step["op"]}): {str(e)[:300]}'
                     if plan["on_failure"] == "restore_power":
@@ -478,7 +478,7 @@ class Service:
             await self._sleep(1.0)
 
     async def _finish(self, p, name: str, tool: str, method: str, before: str | None, message: str, margs) -> dict:
-        """Contrat uniforme : verified | completed_unverified (jamais « réussi » sans preuve)."""
+        """Uniform result contract: verified | completed_unverified (never report success without evidence)."""
         res = {"status": "completed_unverified", "operation": tool, "vm": name, "provider": p.name,
                "message": message, "changed": None, "before": {"state": before}, "after": {"state": None},
                "verification": {"checked": False}, "warnings": []}
@@ -518,8 +518,8 @@ class Service:
         return res
 
     async def _finish_snapshot(self, p, name: str, method: str, res: dict, snap: str) -> dict:
-        """Suppression : le snapshot ne doit plus être listé. Restauration : seul un hyperviseur qui expose le snapshot
-        « courant » (VirtualBox, libvirt) permet de le prouver ; sinon on le dit au lieu d'annoncer un succès."""
+        """Deletion is verified when the snapshot is no longer listed. Restoration is provable only on hypervisors
+        that expose the current snapshot (VirtualBox, libvirt); otherwise report it as unverified."""
         end = time.monotonic() + max(0.0, self.cfg.verify_timeout_s)
         if method == "snapshot_delete":
             while True:
@@ -601,7 +601,7 @@ class Service:
 
     # ---- snapshots destructifs (niveau full) --------------------------------------------------------------
     async def _snapshot_guard(self, tool: str, vm: str, snap: str, confirm: str | None, dry_run: bool, p, name: str) -> None:
-        """Le snapshot doit exister (nom exact) ; hors simulation, l'appelant doit retaper le NOM EXACT de la VM."""
+        """Require an existing snapshot by exact name and, outside dry-run, confirmation of the exact VM name."""
         if not _SNAPSHOT_NAME.match(snap or ""):
             raise VmloomError("invalid_name", name=snap)
         shown = (await p.info(name)).name

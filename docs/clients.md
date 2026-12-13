@@ -2,6 +2,9 @@
 
 vmloom speaks MCP over stdio. One command writes the entry for your tool without touching the rest of the file; a timestamped backup is kept, a file that is not plain JSON/TOML (for example with comments) is **never** modified, and `vmloom client remove --target …` removes only vmloom's own entries.
 
+After installing vmloom with pip, use the commands below. The helper records the current Python interpreter in the client config. If you run it through `uvx`, that entry will point to uv's cached interpreter; for a persistent client configuration using `uvx`, use the manual example below instead.
+The manual `uvx` setup requires `uv` to be available, but does not require a persistent vmloom installation.
+
 | Tool | Command | File written |
 |---|---|---|
 | VS Code / GitHub Copilot | `vmloom client add --target vscode` | `.vscode/mcp.json` (key `servers`) |
@@ -14,7 +17,23 @@ vmloom speaks MCP over stdio. One command writes the entry for your tool without
 Claude Code can also add the server without a file:
 
 ```bash
-claude mcp add vmloom-read --env VMLOOM_MODE=read -- python -m vmloom serve    # add --scope user for all projects
+claude mcp add vmloom-read --env VMLOOM_MODE=read -- uvx vmloom serve    # add --scope user for all projects
+```
+
+A manual `mcpServers` entry can also launch vmloom with `uvx`:
+
+```json
+{
+  "mcpServers": {
+    "vmloom-read": {
+      "command": "uvx",
+      "args": ["vmloom", "serve"],
+      "env": {
+        "VMLOOM_MODE": "read"
+      }
+    }
+  }
+}
 ```
 
 ## Three entries, one ceiling

@@ -7,15 +7,21 @@
 Requires Python 3.12+ and VirtualBox or VMware Workstation/Player for the supported v0.1.0 experience. Real-machine validation was performed with VirtualBox and VMware Workstation; VMware Player was not validated separately. Adapters for libvirt/QEMU, Hyper-V and Proxmox VE are experimental and are not covered by this release's support guarantee.
 
 ```bash
-git clone https://github.com/fkmott/vmloom.git
-cd vmloom
-python -m pip install .
-python -m vmloom init        # interactive: detects hypervisors, lists your VMs, lets you pick which ones the AI sees
-python -m vmloom doctor      # confirms hypervisors and Code Mode are available
+pip install vmloom
+vmloom init       # detects hypervisors, lists your VMs, lets you pick which ones the AI sees
+vmloom doctor     # confirms hypervisors and Code Mode are available
+```
+
+To run vmloom without installing it persistently (requires `uv`):
+
+```bash
+uvx vmloom init
+uvx vmloom doctor
 ```
 
 `init` writes the configuration, runs a self-test (MCP server and a Code Mode script) and prints the block to paste into your MCP client. Use `--yes --plain` in scripts.
 It may also detect experimental adapters; their detection does not make them supported in v0.1.0. Select `virtualbox` or `vmware` explicitly when operating VMs.
+If you ran `init` with `uvx`, use the `uvx` client configuration in [Connecting AI tools](clients.md) instead of pasting the interpreter path printed by `init`.
 
 ## 2. First commands (read-only, safe)
 
@@ -43,7 +49,7 @@ A guided test on **one VM you choose**: it takes a safety snapshot first, then s
 vmloom client add --target vscode        # or portable, cursor, claude-desktop, gemini, codex
 ```
 
-This creates three MCP entries: `vmloom-read`, `vmloom-exec`, `vmloom-full`. Start with `vmloom-read`. To let the AI act, raise the ceiling yourself in a terminal:
+Run this helper after installing vmloom with pip; it records the current Python interpreter in the client config. If you use `uvx`, use the manual configuration in [Connecting AI tools](clients.md). The helper creates three MCP entries: `vmloom-read`, `vmloom-exec`, `vmloom-full`. Start with `vmloom-read`. To let the AI act, raise the ceiling yourself in a terminal:
 
 ```bash
 vmloom permissions --set exec            # you type the mode again to confirm
@@ -82,3 +88,14 @@ Language: `VMLOOM_LANG=fr|en`, `language:` in the configuration, or the system l
 ## 7. Windows application control
 
 If `vmloom.exe` is blocked, use `python -m vmloom …`. To keep the short command in a PowerShell session: `function vmloom { python -m vmloom @args }`.
+
+## Development
+
+To work from a clone:
+
+```bash
+git clone https://github.com/fkmott/vmloom.git
+cd vmloom
+python -m pip install -e ".[dev]"
+python -m pytest -q
+```

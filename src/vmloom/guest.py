@@ -1,8 +1,8 @@
-"""Couche invité v1 : IP d'une VM, inspection LECTURE SEULE par SSH (commandes figées), préparation guidée.
+"""Guest layer v1: VM IP addresses, read-only SSH inspection (fixed commands), and guided preparation.
 
-Principes : aucune supposition (rien n'est « prêt » d'office), aucun secret dans la config (clé SSH dans le dossier de
-données de vmloom), aucune commande libre : le texte exécuté dans l'invité vient de constantes de ce fichier ; les rares
-paramètres (hôte, port) sont validés strictement. Invités Linux pour l'instant ; Windows : agent de l'hyperviseur (plus tard).
+Principles: make no assumptions (nothing is considered ready by default); keep secrets out of the config (the SSH key is
+in vmloom's data directory); never accept arbitrary commands. Guest commands come from constants in this file, and the
+few parameters (host and port) are strictly validated. Linux guests only for now; Windows guest-agent support may follow.
 """
 from __future__ import annotations
 import ipaddress, json, os, re, shutil, time
@@ -34,7 +34,7 @@ def valid_host(h: str) -> bool:
 
 
 def is_lab_target(host: str) -> bool:
-    """Cible « de laboratoire » : IP privée/loopback, nom sans point ou suffixe local."""
+    """Return whether a target is lab-scoped: private/loopback IP, single-label name, or local suffix."""
     try:
         a = ipaddress.ip_address(host)
         return a.is_private or a.is_loopback or a.is_link_local
@@ -42,7 +42,7 @@ def is_lab_target(host: str) -> bool:
         return "." not in host or host.lower().endswith(LOCAL_SUFFIXES)
 
 
-# ---- commande figée d'inspection : une seule connexion, sections séparées par des marqueurs ------------------
+# ---- fixed inspection command: one connection, sections separated by markers -------------------------------
 INSPECT = (
     "echo '### os'; (. /etc/os-release 2>/dev/null && echo \"$PRETTY_NAME\") || uname -sr; "
     "echo '### kernel'; uname -r; echo '### hostname'; hostname; echo '### uptime'; uptime -p 2>/dev/null || uptime; "
@@ -115,7 +115,7 @@ class SshTarget:
 
 
 class SshChannel:
-    """Canal SSH par CLÉ uniquement (jamais de mot de passe), hôte mémorisé dans un known_hosts propre à vmloom."""
+    """Use SSH keys only (never passwords) and a vmloom-specific known_hosts file."""
 
     def __init__(self, executor: Executor, data_dir: Path, ssh_bin: str | None = None, key: Path | None = None,
                  connect_timeout: int = 8):
@@ -146,7 +146,7 @@ class SshChannel:
         return parse_inspect(await self.run(t, INSPECT))
 
     async def probe(self, t: SshTarget, kind: str, target: str, port: int | None = None, allow_public: bool = False) -> dict:
-        """Sondes réseau en lecture seule, lancées DEPUIS l'invité. Cibles validées, de laboratoire sauf autorisation."""
+        """Run read-only network probes from the guest; targets must be lab-scoped unless explicitly allowed."""
         if not valid_host(target):
             raise VmloomError("guest_bad_target", what="target", value=target)
         if not allow_public and not is_lab_target(target) and kind != "dns":
@@ -177,7 +177,7 @@ class SshChannel:
 
 
 def prepare_instructions(vm: str, public_key: str, user: str = "vmloom", lang: str = "en") -> dict:
-    """Étapes à faire DANS l'invité (par un humain) pour autoriser une inspection lecture seule. Rien n'est exécuté."""
+    """Return steps for a human to enable read-only guest inspection; this function executes nothing."""
     key = public_key.strip()
     restricted = f'no-port-forwarding,no-agent-forwarding,no-X11-forwarding {key}'
     steps = {
@@ -205,13 +205,13 @@ def prepare_instructions(vm: str, public_key: str, user: str = "vmloom", lang: s
 
 
 async def ensure_key(ex: Executor, key: Path, comment: str = "vmloom") -> bool:
-    """Crée la paire de clés ed25519 si besoin (ssh-keygen) et restreint ses droits. True si créée."""
+    """Create an ed25519 key pair with ssh-keygen if needed and restrict its permissions; return whether it was created."""
     if key.exists():
         return False
     key.parent.mkdir(parents=True, exist_ok=True)
     ssh_keygen = shutil.which("ssh-keygen") or "ssh-keygen"
     await ex.run(Command(ssh_keygen, ("-t", "ed25519", "-N", "", "-C", comment, "-f", str(key)), 30, mutating=True))
-    if os.name == "nt":                       # ssh refuse une clé lisible par d'autres comptes
+    if os.name == "nt":                       # SSH rejects keys readable by other accounts.
         user = os.environ.get("USERNAME", "")
         if user:
             await ex.run(Command("icacls", (str(key), "/inheritance:r", "/grant:r", f"{user}:F"), 15, mutating=True))

@@ -1,5 +1,5 @@
-"""Installateur interactif et coloré (+ désinstallateur).
-Décor uniquement ici : `vmloom serve` n'écrit JAMAIS de décor (stdout = canal du protocole MCP)."""
+"""Interactive, colored installer (and uninstaller).
+Decorations belong here: `vmloom serve` NEVER writes decoration (stdout is the MCP protocol channel)."""
 from __future__ import annotations
 import asyncio, glob, json, platform, re, shutil, sys
 from pathlib import Path
@@ -49,7 +49,7 @@ def parse_numbers(text: str, n: int) -> list[int] | None:
 
 
 def detect_hypervisors() -> list[tuple[str, str, str]]:
-    """[(libellé, 'ok'|'missing'|'soon', détail)] — rien n'est modifié."""
+    """Return [(label, 'ok'|'missing'|'soon', detail)]; nothing is modified."""
     rows = []
     ex = SubprocessExecutor()
     for name, cls in PROVIDERS.items():
@@ -100,7 +100,7 @@ def run_installer(lang: str, yes: bool = False, plain: bool = False, no_test: bo
     def step(i: int, key: str):
         c.print(f"\n[bold cyan]{escape(f'[{i}/{TOTAL}]')}[/bold cyan] [bold]{t(key, lang)}[/bold]")
 
-    # ---- bannière (seulement dans un vrai terminal, jamais en --plain) -----------
+    # ---- banner (only in a real terminal, never with --plain) -------------------
     if not plain and c.is_terminal:
         for line, color in zip(BANNER.splitlines(), GRADIENT):
             c.print(Text(line, style=f"bold {color}"))
@@ -108,7 +108,7 @@ def run_installer(lang: str, yes: bool = False, plain: bool = False, no_test: bo
     else:
         c.print(f"vmloom v{__version__} - {t('inst_tagline', lang)}")
 
-    # ---- 1/5 système -------------------------------------------------------------
+    # ---- 1/5 system --------------------------------------------------------------
     step(1, "inst_step_system")
     c.print(f"  [green]{sym['ok']}[/green] {platform.system()} {platform.release()}  ·  Python {platform.python_version()}")
 
@@ -214,10 +214,10 @@ def run_installer(lang: str, yes: bool = False, plain: bool = False, no_test: bo
                 if info.get("note"):
                     c.print(f"    [dim]{escape(t('sb_why', language, reason=str(info['note'])[:160]))}[/dim]")
                     c.print(f"    [dim]{escape(t('sb_hint', language))}[/dim]")
-        except Exception as e:  # le test ne doit jamais faire planter l'installateur
+        except Exception as e:  # A self-test failure must never crash the installer.
             c.print(f"  [red]{sym['ko']}[/red] {t('inst_selftest_ko', language, detail=escape(str(e)[:200]))}")
 
-    # ---- 6/6 fichier MCP du client ------------------------------------------------------
+    # ---- 6/6 client MCP file -----------------------------------------------------------
     step(6, "inst_step_client")
     cfg_for_client = path if path != config_dir() / "config.yaml" else None
     snippet = {"servers": clientconfig.build_entries(sys.executable, cfg_for_client)}

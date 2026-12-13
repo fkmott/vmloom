@@ -26,7 +26,7 @@ def test_installer_non_interactive(tmp_path):
         assert set(snip["servers"]) == {"vmloom-read", "vmloom-exec", "vmloom-full"}
         assert snip["servers"]["vmloom-exec"]["args"] == ["-m", "vmloom", "serve"]
         assert snip["servers"]["vmloom-exec"]["env"]["VMLOOM_MODE"] == "exec"
-        assert "VMLOOM_CONFIG" in snip["servers"]["vmloom-read"]["env"]    # config non standard => rappelée
+        assert "VMLOOM_CONFIG" in snip["servers"]["vmloom-read"]["env"]    # Non-default config path is forwarded.
 
 
 def test_plain_mode_has_no_banner(tmp_path):
@@ -43,7 +43,7 @@ def test_installer_keeps_existing_config(tmp_path):
 
 
 def test_interactive_flow_selects_and_protects(tmp_path, monkeypatch):
-    answers = iter(["en", "choose", "1,2", "2", "exec", "copy"])   # langue, visibilité, VM visibles, protégées, mode, fichier MCP
+    answers = iter(["en", "choose", "1,2", "2", "exec", "copy"])       # Language, visibility, visible and protected VMs, mode, MCP file.
     monkeypatch.setattr("rich.prompt.Prompt.ask", classmethod(lambda cls, *a, **k: next(answers)))
     cfg = tmp_path / "config.yaml"
     buf = io.StringIO()
@@ -53,14 +53,14 @@ def test_interactive_flow_selects_and_protects(tmp_path, monkeypatch):
         probe_providers=VBOX_ONLY, detect=lambda: [("VirtualBox", "ok", "7.2.22"), ("VMware", "missing", "")])
     data = yaml.safe_load(cfg.read_text(encoding="utf-8"))
     assert data["mode"] == "exec"
-    assert len(data["policy"]["allow"]) == 2                       # 2 VM visibles sur 3
-    assert list(data["policy"]["vms"].values()) == ["read"]       # 1 VM protégée
+    assert len(data["policy"]["allow"]) == 2                       # 2 of 3 VMs are visible.
+    assert list(data["policy"]["vms"].values()) == ["read"]       # One VM is protected.
     out = buf.getvalue()
     assert "[1/6]" in out and "[6/6]" in out and "Self-test passed" in out
 
 
 def test_ascii_fallback_symbols():
-    class C:  # console dont l'encodage ne sait pas afficher ✔
+    class C:  # Console whose encoding cannot display ✔.
         encoding = "ascii"
     assert installer.symbols(C())["ok"] == "[OK]"
 

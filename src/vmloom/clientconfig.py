@@ -1,17 +1,17 @@
-"""Création / retrait automatique de l'entrée vmloom dans le fichier MCP d'un client.
+"""Create and remove vmloom entries in MCP client configuration files.
 
-Formats vérifiés dans la documentation de VS Code :
-- `.vscode/mcp.json`  -> clé `servers`, entrées avec "type": "stdio"
-- `.mcp.json` (portable, ex. Claude Code, Copilot CLI) -> clé `mcpServers`
-- Claude Desktop : `claude_desktop_config.json` (chemin par OS, doc MCP officielle) -> `mcpServers`
-- Cursor : `.cursor/mcp.json` (projet) ou `~/.cursor/mcp.json` (global) -> `mcpServers`
-  (format confirmé via une doc tierce ; la doc cursor.com redirigeait ailleurs lors de la vérification)
-- Gemini CLI : `.gemini/settings.json` (projet) ou `~/.gemini/settings.json` (utilisateur) -> `mcpServers` (doc google-gemini/gemini-cli, vérifiée)
-- Codex (OpenAI) : `.codex/config.toml` (projet de confiance) ou `~/.codex/config.toml` -> tables `[mcp_servers.<nom>]` (doc OpenAI, vérifiée) ;
-  `startup_timeout_sec` = 30 car Codex coupe à 10 s par défaut et vmloom peut démarrer plus lentement.
-- Claude Code : `.mcp.json` (cible « portable ») ou la commande `claude mcp add` (voir README).
-Trois entrées : vmloom-read, vmloom-exec, vmloom-full (le mode ne peut que BAISSER le plafond de la config).
-Sécurité : sauvegarde horodatée, on ne touche qu'à NOS entrées, fichier illisible (commentaires...) = on n'y touche pas.
+Supported formats and locations:
+- `.vscode/mcp.json` -> `servers` key, entries with `"type": "stdio"`
+- `.mcp.json` (portable; e.g. Claude Code, Copilot CLI) -> `mcpServers` key
+- Claude Desktop: `claude_desktop_config.json` (platform-specific path) -> `mcpServers`
+- Cursor: `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (global) -> `mcpServers`
+- Gemini CLI: `.gemini/settings.json` (project) or `~/.gemini/settings.json` (user) -> `mcpServers`
+- Codex (OpenAI): `.codex/config.toml` (trusted project) or `~/.codex/config.toml` -> `[mcp_servers.<name>]` tables.
+  `startup_timeout_sec` is 30 because Codex's default 10-second timeout may be too short for vmloom.
+- Claude Code: `.mcp.json` (portable target) or the `claude mcp add` command (see README).
+
+Three entries are created: vmloom-read, vmloom-exec, and vmloom-full. The selected mode can only lower the config ceiling.
+Security: timestamped backups; only vmloom entries are changed; unreadable files (including JSONC) are left untouched.
 """
 from __future__ import annotations
 import datetime as dt, json, os, shutil, sys
@@ -22,7 +22,7 @@ NAMES = {"read": "vmloom-read", "exec": "vmloom-exec", "full": "vmloom-full"}
 
 
 def _claude_desktop_path() -> Path:
-    """Chemins documentés par modelcontextprotocol.io (connect-local-servers)."""
+    """Return the configuration path documented by modelcontextprotocol.io (connect-local-servers)."""
     if sys.platform == "win32":
         base = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
         return Path(base) / "Claude" / "claude_desktop_config.json"
@@ -31,19 +31,21 @@ def _claude_desktop_path() -> Path:
     return Path.home() / ".config" / "Claude" / "claude_desktop_config.json"
 
 
-# nom -> (chemin relatif au dossier OU fonction renvoyant un chemin absolu, clé JSON, "type": "stdio" ?)
+# name -> (relative project path OR function returning an absolute path, JSON key, include "type": "stdio"?)
 TARGETS = {"vscode": (Path(".vscode") / "mcp.json", "servers", True),
            "portable": (Path(".mcp.json"), "mcpServers", False),                  # Claude Code, Copilot CLI...
-           "cursor": (Path(".cursor") / "mcp.json", "mcpServers", False),         # projet
+           "cursor": (Path(".cursor") / "mcp.json", "mcpServers", False),         # Project.
            "cursor-global": (lambda: Path.home() / ".cursor" / "mcp.json", "mcpServers", False),
-           "claude-desktop": (_claude_desktop_path, "mcpServers", False),         # niveau utilisateur
-           "gemini": (Path(".gemini") / "settings.json", "mcpServers", False),     # projet
+           "claude-desktop": (_claude_desktop_path, "mcpServers", False),         # User-level.
+           "gemini": (Path(".gemini") / "settings.json", "mcpServers", False),     # Project.
            "gemini-global": (lambda: Path.home() / ".gemini" / "settings.json", "mcpServers", False)}
-# Codex : TOML, géré à part (bloc délimité par des marqueurs, jamais le reste du fichier)
+# Codex uses TOML and is handled separately (a delimited block; the rest of the file is preserved).
 TOML_TARGETS = {"codex": Path(".codex") / "config.toml",
                 "codex-global": lambda: Path.home() / ".codex" / "config.toml"}
 ALL_TARGETS = {**TARGETS, **TOML_TARGETS}
-_BEGIN = "# >>> vmloom (géré automatiquement : `vmloom client remove --target codex` pour retirer) >>>"
+# New Codex blocks use English; keep recognizing the old marker for existing configs.
+_BEGIN = "# >>> vmloom (managed automatically: `vmloom client remove --target codex` to remove) >>>"
+_LEGACY_BEGIN = "# >>> vmloom (géré automatiquement : `vmloom client remove --target codex` pour retirer) >>>"
 _END = "# <<< vmloom <<<"
 
 
@@ -69,7 +71,7 @@ def build_entries(python: str | None = None, config_path: Path | None = None, wi
 
 def target_path(target: str, directory: Path) -> tuple[Path, str, bool]:
     rel, key, with_type = TARGETS[target]
-    if callable(rel):                      # cible au niveau utilisateur : le dossier courant est ignoré
+    if callable(rel):                      # User-level target; ignore the current directory.
         return rel(), key, with_type
     return Path(directory) / rel, key, with_type
 
@@ -83,7 +85,7 @@ def _load(path: Path):
     try:
         data = json.loads(text)
     except json.JSONDecodeError:
-        return None, False                 # commentaires JSONC, virgules finales... : on ne touche pas
+        return None, False                 # Leave JSONC comments, trailing commas, etc. untouched.
     return (data, True) if isinstance(data, dict) else (None, False)
 
 
@@ -93,7 +95,7 @@ def toml_path(target: str, directory: Path) -> Path:
 
 
 def toml_block(python: str | None = None, config_path: Path | None = None) -> str:
-    q = json.dumps                                          # une chaîne JSON est une chaîne TOML valide (échappements identiques)
+    q = json.dumps                                          # JSON strings are valid TOML strings with the same escaping.
     lines = [_BEGIN]
     for name, e in build_entries(python, config_path, with_type=False).items():
         env = ", ".join(f"{k} = {q(v)}" for k, v in e["env"].items())
@@ -104,8 +106,11 @@ def toml_block(python: str | None = None, config_path: Path | None = None) -> st
 
 
 def _toml_split(text: str):
-    """(avant, après) si notre bloc existe ; (texte, None) sinon."""
-    a, b = text.find(_BEGIN), text.find(_END)
+    """Return (before, after) if our block exists; otherwise return (text, None)."""
+    a = text.find(_BEGIN)
+    if a == -1:
+        a = text.find(_LEGACY_BEGIN)
+    b = text.find(_END)
     if a == -1 and b == -1:
         return text, None
     if a == -1 or b == -1 or b < a:
@@ -128,7 +133,7 @@ def _toml_add(target, directory, config_path, python, dry_run) -> Result:
     block = toml_block(python, config_path)
     new = (before.rstrip("\n") + "\n\n" if before.strip() else "") + block + (("\n" + after) if after else "")
     try:
-        tomllib.loads(new)                                  # on ne livre jamais un fichier invalide
+        tomllib.loads(new)                                  # Never write an invalid file.
     except tomllib.TOMLDecodeError as e:
         return Result("unreadable", path, names, detail=f"generated TOML invalid ({e}) - left untouched")
     existed = path.exists()

@@ -1,5 +1,5 @@
-"""Skills VS Code Copilot (/vm-*) : recettes qui disent à l'IA quels outils vmloom enchaîner, et avec quelles règles.
-Format vérifié dans la documentation de VS Code : .github/skills/<nom>/SKILL.md (name = nom du dossier, description, argument-hint)."""
+"""VS Code Copilot skills (/vm-*): recipes that tell AI which vmloom tools to chain and which rules to follow.
+Format documented by VS Code: .github/skills/<name>/SKILL.md (name = directory name, description, argument-hint)."""
 from __future__ import annotations
 from pathlib import Path
 
@@ -66,7 +66,7 @@ def render(skill: dict, lang: str) -> str:
 
 
 def install(base: Path, lang: str = "fr", force: bool = False) -> dict:
-    """Écrit .github/skills/<nom>/SKILL.md sous `base`. Ne remplace jamais un skill existant sans --force."""
+    """Write .github/skills/<name>/SKILL.md under `base`; never replace an existing skill without --force."""
     written, skipped = [], []
     for sk in SKILLS:
         d = base / sk["name"]

@@ -27,7 +27,7 @@ def test_only_product_commands_are_registered():
     assert registered == expected
 
 
-# ---- Commandes CLI : grammaire uniforme, JSON, codes de sortie, confirmation tapée -------------------------------
+# ---- CLI commands: consistent grammar, JSON, exit codes, typed confirmation --------------------------------------
 import json
 import pytest
 from conftest import make_service
@@ -59,13 +59,13 @@ def test_list_json_and_human(cli_env):
 
 def test_snapshot_group_and_aliases(cli_env):
     assert json.loads(inv("snapshot", "list", "web", "--json").stdout)["snapshots"][0].startswith("   Name: base")
-    assert inv("instantane", "lister", "web").exit_code == 0           # alias français
-    assert inv("snapshots", "web").exit_code == 0                      # ancienne forme conservée
+    assert inv("instantane", "lister", "web").exit_code == 0           # French aliases remain available.
+    assert inv("snapshots", "web").exit_code == 0                      # The old form remains supported.
 
 
 def test_destructive_needs_typed_confirmation_or_yes(cli_env):
     fake, _ = cli_env
-    r = inv("snapshot", "delete", "web", "base")                       # pas de terminal, pas de --yes
+    r = inv("snapshot", "delete", "web", "base")                       # No terminal and no --yes.
     assert r.exit_code == 3 and fake.mutating == []
     r = inv("snapshot", "delete", "web", "base", "--yes")
     assert r.exit_code == 0 and fake.snaps == ["before-upgrade"]
@@ -84,9 +84,9 @@ def test_exit_codes_are_documented_and_stable(cli_env):
     state["mode"] = "exec"
     assert inv("snapshot", "delete", "web", "base", "--yes").exit_code == 3        # permissions
     state["mode"] = "full"
-    assert inv("info", "ghost").exit_code == 4                                     # VM introuvable
+    assert inv("info", "ghost").exit_code == 4                                     # VM not found.
     fake.state = "running"
-    assert inv("snapshot", "restore", "web", "base", "--yes").exit_code == 5       # mauvais état
+    assert inv("snapshot", "restore", "web", "base", "--yes").exit_code == 5       # Invalid state.
     assert inv("stop", "web", "--force", "--dry-run").exit_code == 0
 
 
@@ -94,7 +94,7 @@ def test_json_errors_are_machine_readable(cli_env):
     r = inv("info", "ghost", "--json")
     d = json.loads(r.stdout)
     assert r.exit_code == 4 and d["ok"] is False and d["error"]["key"] == "vm_unknown" and d["error"]["exit_code"] == 4
-    assert "vm_list" in d["error"]["message"]          # message pour machine : noms d'outils conservés
+    assert "vm_list" in d["error"]["message"]          # Machine-readable messages retain tool names.
 
 
 def test_human_errors_name_commands_not_tools(cli_env):

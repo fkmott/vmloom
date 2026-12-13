@@ -1,5 +1,5 @@
-"""Garde-fou central : niveaux read < exec < full, liste blanche, plafonds par VM.
-Plusieurs couches (utilisateur + politique système) : chacune ne peut que RESTREINDRE."""
+"""Central safeguard: read < exec < full levels, allowlists, and per-VM ceilings.
+Multiple layers (user config and system policy) can only RESTRICT access."""
 from __future__ import annotations
 from dataclasses import dataclass, field
 from fnmatch import fnmatch

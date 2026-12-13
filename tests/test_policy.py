@@ -26,7 +26,7 @@ def test_allowlist():
 
 
 def test_layers_only_restrict():
-    # liste utilisateur large + liste système étroite : l'intersection l'emporte
+    # A broad user list and a narrow system list: the intersection wins.
     p = Policy("full", allow_lists=[["*"], ["lab-*"]], caps=[("lab-1", "exec"), ("lab-1", "read")])
     assert p.visible("lab-1") and not p.visible("dev-1")
     assert p.effective("lab-1") == "read"

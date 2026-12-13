@@ -88,6 +88,6 @@ def test_new_targets_cursor_and_claude_desktop(tmp_path, monkeypatch):
     assert "type" not in data["mcpServers"]["vmloom-read"]
     g = cc.add("cursor-global", proj)
     assert g.path == tmp_path / "home" / ".cursor" / "mcp.json"
-    d = cc.add("claude-desktop", proj)           # le dossier courant est ignoré
+    d = cc.add("claude-desktop", proj)           # The current directory is ignored.
     assert "claude_desktop_config.json" in d.path.name and str(proj) not in str(d.path)
     assert cc.remove("claude-desktop", proj).status == "removed"

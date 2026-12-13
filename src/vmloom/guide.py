@@ -1,4 +1,4 @@
-"""Guide pratique (`vmloom guide`) : quoi lancer, dans quel but, sans risque d'abord."""
+"""Practical `vmloom guide` content: what to run, why, and how to start safely."""
 GUIDE = {
 "fr": """\
 GUIDE vmloom : par où commencer
