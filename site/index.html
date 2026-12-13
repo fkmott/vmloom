@@ -1,0 +1,467 @@
+<title>vmloom</title>
+<meta name="claude:search" content="Landing page for vmloom, an open-source MCP server that lets AI assistants manage VirtualBox, VMware, libvirt, Hyper-V and Proxmox virtual machines with a permission ceiling. Shows install commands, the three-tool Code Mode, supported hypervisors and real validation results. Bilingual English and French, light and dark.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one long loom. Hero with the five-thread diagram, then plain bands that each answer one question. */
+:root{
+  --bg:#EEF1EF; --surface:#F8FAF8; --fg:#15211E; --muted:#52625E; --line:#CBD5D0;
+  --accent:#0B6E5F; --accent-fg:#FFFFFF; --code-bg:#15211E; --code-fg:#E6EEEA;
+  --t-vbox:#2F6FED; --t-vmw:#5B6B7A; --t-libvirt:#B5483A; --t-hyperv:#2F8A55; --t-proxmox:#C27A0E;
+  --ok:#1B7F4B; --warn:#9A6200;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1715; --surface:#16201D; --fg:#E6EEEA; --muted:#93A39D; --line:#2A3A35;
+  --accent:#4CC3AE; --accent-fg:#06201B; --code-bg:#0A100F; --code-fg:#E6EEEA;
+  --t-vbox:#6C9BFF; --t-vmw:#9AA9B7; --t-libvirt:#E3806F; --t-hyperv:#5CC287; --t-proxmox:#E3A83F;
+  --ok:#5CC287; --warn:#E3A83F; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1715; --surface:#16201D; --fg:#E6EEEA; --muted:#93A39D; --line:#2A3A35;
+  --accent:#4CC3AE; --accent-fg:#06201B; --code-bg:#0A100F; --code-fg:#E6EEEA;
+  --t-vbox:#6C9BFF; --t-vmw:#9AA9B7; --t-libvirt:#E3806F; --t-hyperv:#5CC287; --t-proxmox:#E3A83F;
+  --ok:#5CC287; --warn:#E3A83F; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 17px/1.6 var(--body);-webkit-font-smoothing:antialiased}
+html:not([lang="fr"]) [data-l="fr"]{display:none}
+html[lang="fr"] [data-l="en"]{display:none}
+a{color:var(--accent);text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.wrap{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:20px;flex-wrap:wrap}
+.brand{font:700 22px/1 var(--display);letter-spacing:-.02em;color:var(--fg);text-decoration:none}
+.nav-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.nav-r a.l{color:var(--muted);text-decoration:none;font-size:15px;padding:6px 10px}
+.nav-r a.l:hover{color:var(--fg)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:6px 10px;font:500 13px var(--mono);color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.tbtn{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:500 13px var(--mono);color:var(--muted)}
+h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;line-height:1.08;margin:0;text-wrap:balance}
+.hero{padding-block:48px 24px}
+h1{font-size:clamp(40px,7vw,76px);font-weight:700;max-width:15ch}
+.lede{font-size:clamp(18px,2.2vw,22px);color:var(--muted);max-width:56ch;margin:20px 0 0}
+.install{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.cmd{display:flex;align-items:center;gap:12px;background:var(--code-bg);color:var(--code-fg);border-radius:10px;padding:10px 10px 10px 16px;font:500 15px var(--mono);min-width:0}
+.cmd code{white-space:nowrap;overflow-x:auto;min-width:0}
+.cmd span{color:#7C8F89;user-select:none}
+.cmd button{all:unset;cursor:pointer;font:500 12px var(--mono);color:var(--code-fg);border:1px solid #3B4D47;border-radius:6px;padding:4px 8px}
+.cmd button:hover{background:#22302C}
+.scope{margin-top:18px;font-size:14px;color:var(--muted);font-family:var(--mono)}
+.loom{margin-top:40px;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow-x:auto}
+.loom svg{display:block;min-width:640px;width:100%;height:auto}
+.loom text{font-family:var(--mono);font-size:13px;fill:var(--fg)}
+.loom .sub{fill:var(--muted);font-size:11.5px}
+.legend{display:flex;gap:20px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--line);font:400 13px var(--mono);color:var(--muted)}
+.legend b{display:inline-block;width:26px;height:0;border-top:3px solid var(--fg);vertical-align:middle;margin-right:8px}
+.legend b.d{border-top-style:dashed}
+section{padding-block:72px 8px}
+h2{font-size:clamp(28px,4vw,42px);font-weight:700;max-width:22ch}
+.sec-p{color:var(--muted);max-width:62ch;margin:14px 0 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:32px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:24px;min-width:0}
+.card h3{font-size:20px;margin-bottom:6px}
+.card p{margin:0;color:var(--muted);font-size:15.5px}
+.sq{display:grid;grid-template-columns:repeat(13,1fr);gap:5px;margin:18px 0 14px}
+.sq i{aspect-ratio:1;border-radius:3px;background:var(--line)}
+.sq.three{grid-template-columns:repeat(3,1fr);max-width:120px}
+.sq.three i{background:var(--accent)}
+.ladder{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:32px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
+.ladder div{padding:22px;border-left:1px solid var(--line);min-width:0}
+.ladder div:first-child{border-left:0}
+.ladder h3{font:600 15px var(--mono);letter-spacing:0;margin-bottom:6px}
+.ladder .on{box-shadow:inset 0 3px 0 var(--accent)}
+.ladder p{margin:0;font-size:15px;color:var(--muted)}
+.note{margin-top:16px;font-size:15px;color:var(--muted);max-width:66ch}
+.states{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:32px}
+.state{border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--surface);min-width:0}
+.state code{font:500 14px var(--mono);display:inline-block;padding:3px 9px;border-radius:6px;border:1px solid currentColor}
+.state p{margin:12px 0 0;font-size:15px;color:var(--muted)}
+.s-ok code{color:var(--ok)} .s-warn code{color:var(--warn)} .s-plan code{color:var(--muted)}
+.tablewrap{overflow-x:auto;margin-top:32px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:620px;font-size:15.5px}
+th,td{text-align:left;padding:14px 18px;border-top:1px solid var(--line);vertical-align:top}
+thead th{border-top:0;font:500 13px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:10px;vertical-align:-1px}
+.tag{font:500 12.5px var(--mono);padding:3px 8px;border-radius:6px;border:1px solid var(--line);white-space:nowrap}
+.tag.sup{color:var(--ok);border-color:var(--ok)} .tag.exp{color:var(--warn);border-color:var(--warn)}
+.res{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:32px}
+.stat{font:700 44px/1 var(--display);letter-spacing:-.03em}
+.stat small{font:400 15px var(--body);color:var(--muted);letter-spacing:0;display:block;margin-top:10px}
+.pre{white-space:pre;background:var(--code-bg);color:var(--code-fg);border-radius:10px;padding:16px 18px;font:400 14px/1.7 var(--mono);overflow-x:auto;margin-top:24px}
+.pre .c{color:#7C8F89}
+footer{margin-top:96px;border-top:1px solid var(--line);padding-block:36px 56px;color:var(--muted);font-size:15px}
+.fl{display:flex;gap:20px;flex-wrap:wrap;margin-bottom:14px}
+@media (max-width:760px){
+  .grid2,.res,.states{grid-template-columns:1fr}
+  .ladder{grid-template-columns:1fr}
+  .ladder div{border-left:0;border-top:1px solid var(--line)}
+  .ladder div:first-child{border-top:0}
+  .ladder .on{box-shadow:inset 3px 0 0 var(--accent)}
+  .hero{padding-top:28px}
+}
+
+.js .rv{opacity:.35;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
+.js .rv.in{opacity:1;transform:none}
+nav.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid transparent;transition:border-color .2s}
+nav.top.stuck{border-bottom-color:var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+.prog{position:fixed;left:0;top:env(safe-area-inset-top,0px);height:3px;width:100%;transform-origin:0 50%;transform:scaleX(0);background:var(--accent);z-index:40}
+.nav-r a.l.cur{color:var(--fg);box-shadow:inset 0 -2px 0 var(--accent)}
+.thread{transition:opacity .25s}
+.loom.hl .thread{opacity:.16}
+.loom.hl .thread.on{opacity:1}
+.loom text.lab{cursor:default;transition:opacity .25s}
+.loom.hl text.lab{opacity:.35}
+.loom.hl text.lab.on{opacity:1}
+.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.5s cubic-bezier(.3,.7,.2,1) .15s forwards}
+.draw.d2{animation-delay:.3s}.draw.d3{animation-delay:.45s}.draw.d4{animation-delay:.6s}.draw.d5{animation-delay:.75s}
+@keyframes draw{to{stroke-dashoffset:0}}
+.dash-in{opacity:0;animation:fadein .9s ease forwards}
+@keyframes fadein{to{opacity:1}}
+.node{transform-box:fill-box;transform-origin:center;animation:breath 3.2s ease-in-out infinite}
+@keyframes breath{50%{transform:scale(1.04)}}
+@media (prefers-reduced-motion:reduce){
+  .draw{animation:none;stroke-dashoffset:0}.dash-in{animation:none;opacity:1}.node{animation:none}
+  .js .rv{opacity:1;transform:none;transition:none}
+}
+.sim{margin-top:32px;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.sim-h{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 20px;border-bottom:1px solid var(--line)}
+.sim-h .t{font:500 13px var(--mono);color:var(--muted)}
+.sim-b{padding:20px;display:grid;gap:18px}
+.grp{display:grid;gap:8px}
+.grp h4{margin:0;font:500 12px var(--mono);color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{all:unset;cursor:pointer;font:500 13.5px var(--mono);padding:7px 12px;border-radius:8px;border:1px solid var(--line);transition:background .2s,color .2s,border-color .2s,opacity .2s}
+.chip.ok{border-color:var(--ok);color:var(--ok)}
+.chip.no{opacity:.55;border-style:dashed;color:var(--muted)}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg);opacity:1}
+.verdict{min-height:3.2em;font-size:15.5px;padding:14px 16px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.verdict b{font-family:var(--mono);font-weight:500}
+.verdict.ok b{color:var(--ok)} .verdict.no b{color:var(--warn)}
+.flow{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:32px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
+.step{padding:22px;border-left:1px solid var(--line);position:relative;min-width:0;transition:background .4s}
+.step:first-child{border-left:0}
+.step code{font:500 15px var(--mono)}
+.step p{margin:8px 0 0;font-size:15px;color:var(--muted)}
+.step .n{font:500 12px var(--mono);color:var(--muted);display:block;margin-bottom:10px}
+.step.act{background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.step.act::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--accent)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:28px}
+.tab{all:unset;cursor:pointer;padding:7px 12px;border-radius:8px;border:1px solid var(--line);font:500 13px var(--mono);color:var(--muted)}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.road{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:32px;position:relative}
+.road::before{content:"";position:absolute;left:0;right:0;top:11px;border-top:2px dashed var(--line)}
+.rs{position:relative;padding:36px 16px 0 0;min-width:0}
+.rs::before{content:"";position:absolute;left:0;top:4px;width:14px;height:14px;border-radius:50%;background:var(--bg);border:3px solid var(--line)}
+.rs.now::before{background:var(--accent);border-color:var(--accent)}
+.rs h3{font:600 16px var(--mono);letter-spacing:0;margin-bottom:6px}
+.rs p{margin:0;font-size:14.5px;color:var(--muted)}
+@media (max-width:760px){
+  .flow{grid-template-columns:1fr}.step{border-left:0;border-top:1px solid var(--line)}.step:first-child{border-top:0}
+  .road{grid-template-columns:1fr}.road::before{left:6px;right:auto;top:0;bottom:0;border-top:0;border-left:2px dashed var(--line)}
+  .rs{padding:0 0 22px 32px}.rs::before{top:2px}
+}
+
+.kick{margin:0 0 10px;font:500 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.card.hot{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.script{margin-top:28px}
+.sub3{font-size:20px;margin-top:40px}
+.guard{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.g{font:500 13.5px var(--mono);padding:8px 12px;border:1px solid var(--line);border-radius:8px;color:var(--muted);transition:all .3s}
+.g.act{border-color:var(--accent);color:var(--fg);background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+</style>
+
+<div class="wrap">
+<div class="prog" id="prog"></div>
+<nav class="top" id="nav">
+  <a class="brand" href="#top">vmloom</a>
+  <div class="nav-r">
+    <a class="l" href="#codemode">Code Mode</a>
+    <a class="l" href="#permissions"><span data-l="en">Safety</span><span data-l="fr">Sécurité</span></a>
+    <a class="l" href="#hypervisors"><span data-l="en">Hypervisors</span><span data-l="fr">Hyperviseurs</span></a>
+    <a class="l" href="#start"><span data-l="en">Start</span><span data-l="fr">Démarrer</span></a>
+    <a class="l" href="https://github.com/fkmott/vmloom">GitHub</a>
+    <span class="seg" role="group" aria-label="Language / Langue"><button id="b-en" aria-pressed="true">EN</button><button id="b-fr" aria-pressed="false">FR</button></span>
+    <button class="tbtn" id="theme" aria-label="Theme">◐</button>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <h1><span data-l="en">One MCP server for every hypervisor.</span><span data-l="fr">Un seul serveur MCP pour tous vos hyperviseurs.</span></h1>
+  <p class="lede"><span data-l="en">Let an AI assistant list, start, pause and snapshot your virtual machines. With <strong>Code Mode</strong> it writes one short script instead of juggling twenty-six tools, and every call stays inside a permission ceiling that only a human can raise.</span><span data-l="fr">Laissez un assistant IA lister, démarrer, mettre en pause et sauvegarder vos machines virtuelles. Avec <strong>Code Mode</strong>, il écrit un seul court script au lieu de jongler avec vingt-six outils, et chaque appel reste sous un plafond de permission que seul un humain peut relever.</span></p>
+  <div class="install">
+    <div class="cmd"><span>$</span><code>pip install vmloom</code><button data-copy="pip install vmloom">copy</button></div>
+    <div class="cmd"><span>$</span><code>uvx vmloom</code><button data-copy="uvx vmloom">copy</button></div>
+  </div>
+  <p class="scope"><span data-l="en">v<span class="ver">{{VERSION}}</span> · Apache-2.0 · Python 3.12+ · VirtualBox and VMware supported, three others experimental</span><span data-l="fr">v<span class="ver">{{VERSION}}</span> · Apache-2.0 · Python 3.12+ · VirtualBox et VMware pris en charge, trois autres expérimentaux</span></p>
+
+  <div class="loom" id="loom" role="img" aria-label="Five hypervisors feeding one vmloom server that talks to an AI assistant. VirtualBox and VMware are solid lines (supported), libvirt, Hyper-V and Proxmox are dashed (experimental).">
+    <svg viewBox="0 0 840 290" xmlns="http://www.w3.org/2000/svg" id="loomsvg">
+      <g fill="none" stroke-width="3.5" stroke-linecap="round">
+        <path id="p1" class="thread draw" data-t="vbox" pathLength="1" d="M150 36 C 300 36, 330 145, 440 145" stroke="var(--t-vbox)"/>
+        <path id="p2" class="thread draw d2" data-t="vmw" pathLength="1" d="M150 90 C 290 90, 330 145, 440 145" stroke="var(--t-vmw)"/>
+        <path id="p3" class="thread dash-in" data-t="libvirt" style="animation-delay:.5s" d="M150 145 L 440 145" stroke="var(--t-libvirt)" stroke-dasharray="7 7"/>
+        <path id="p4" class="thread dash-in" data-t="hyperv" style="animation-delay:.65s" d="M150 200 C 290 200, 330 145, 440 145" stroke="var(--t-hyperv)" stroke-dasharray="7 7"/>
+        <path id="p5" class="thread dash-in" data-t="proxmox" style="animation-delay:.8s" d="M150 254 C 300 254, 330 145, 440 145" stroke="var(--t-proxmox)" stroke-dasharray="7 7"/>
+        <path id="p6" class="draw d5" pathLength="1" d="M530 145 L 640 145" stroke="var(--accent)"/>
+      </g>
+      <g>
+        <text class="lab" data-t="vbox" x="140" y="41" text-anchor="end">VirtualBox</text>
+        <text class="lab" data-t="vmw" x="140" y="95" text-anchor="end">VMware</text>
+        <text class="lab" data-t="libvirt" x="140" y="150" text-anchor="end">libvirt / QEMU</text>
+        <text class="lab" data-t="hyperv" x="140" y="205" text-anchor="end">Hyper-V</text>
+        <text class="lab" data-t="proxmox" x="140" y="259" text-anchor="end">Proxmox VE</text>
+      </g>
+      <g class="node"><rect x="440" y="115" width="90" height="60" rx="10" fill="var(--accent)"/>
+      <text x="485" y="150" text-anchor="middle" style="fill:var(--accent-fg);font-weight:500;font-size:15px">vmloom</text></g>
+      <text x="485" y="196" text-anchor="middle" class="sub">search · get_schema · execute</text>
+      <circle cx="652" cy="145" r="12" fill="none" stroke="var(--accent)" stroke-width="3.5"/>
+      <text x="676" y="150" class="sub" style="font-size:13px;fill:var(--fg)">AI assistant</text>
+      <g class="pulse">
+        <circle r="4.5" fill="var(--t-vbox)"><animateMotion dur="3.4s" begin="1.8s" repeatCount="indefinite"><mpath href="#p1"/></animateMotion></circle>
+        <circle r="4.5" fill="var(--t-vmw)"><animateMotion dur="3.4s" begin="2.6s" repeatCount="indefinite"><mpath href="#p2"/></animateMotion></circle>
+        <circle r="4.5" fill="var(--accent)"><animateMotion dur="1.6s" begin="3.2s" repeatCount="indefinite"><mpath href="#p6"/></animateMotion></circle>
+      </g>
+    </svg>
+    <div class="legend">
+      <span><b></b><span data-l="en">supported, validated on real machines</span><span data-l="fr">pris en charge, validé sur de vraies machines</span></span>
+      <span><b class="d"></b><span data-l="en">experimental</span><span data-l="fr">expérimental</span></span>
+    </div>
+  </div>
+</header>
+
+<section id="codemode" class="rv">
+  <p class="kick"><span data-l="en">What sets vmloom apart</span><span data-l="fr">Ce qui distingue vmloom</span></p>
+  <h2><span data-l="en">Code Mode: one script, every call guarded.</span><span data-l="fr">Code Mode : un script, chaque appel contrôlé.</span></h2>
+  <p class="sec-p"><span data-l="en">Most servers hand the model every tool definition up front. vmloom exposes three meta-tools. The assistant searches, reads only the schemas it needs, then sends one short script that chains the typed tools. Fewer tokens, fewer round trips, and a single place where the rules apply.</span><span data-l="fr">La plupart des serveurs donnent au modèle toutes leurs définitions d'outils d'un coup. vmloom en expose trois. L'assistant cherche, lit seulement les schémas utiles, puis envoie un court script qui enchaîne les outils typés. Moins de jetons, moins d'allers-retours, et un seul endroit où les règles s'appliquent.</span></p>
+  <div class="grid2">
+    <div class="card"><h3><span data-l="en">Without Code Mode</span><span data-l="fr">Sans Code Mode</span></h3>
+      <div class="sq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <p><span data-l="en">26 typed tools, all described in the model's context on every request.</span><span data-l="fr">26 outils typés, tous décrits dans le contexte du modèle à chaque requête.</span></p></div>
+    <div class="card hot"><h3>Code Mode</h3>
+      <div class="sq three"><i></i><i></i><i></i></div>
+      <p><code>search</code>, <code>get_schema</code>, <code>execute</code>. <span data-l="en">The other 26 stay out of the context until the assistant asks for them.</span><span data-l="fr">Les 26 autres restent hors du contexte tant que l'assistant ne les demande pas.</span></p></div>
+  </div>
+  <div class="flow" id="flow">
+    <div class="step act"><span class="n">1</span><code>search</code><p><span data-l="en">The assistant looks for the tools it needs by keyword.</span><span data-l="fr">L'assistant cherche les outils utiles par mot-clé.</span></p></div>
+    <div class="step"><span class="n">2</span><code>get_schema</code><p><span data-l="en">It reads only the schemas it will use, not all twenty-six.</span><span data-l="fr">Il lit seulement les schémas qu'il va utiliser, pas les vingt-six.</span></p></div>
+    <div class="step"><span class="n">3</span><code>execute</code><p><span data-l="en">It sends one short script. vmloom checks every call inside it.</span><span data-l="fr">Il envoie un court script. vmloom contrôle chaque appel qu'il contient.</span></p></div>
+  </div>
+  <div class="script">
+    <div class="pre"><span class="c"># <span data-l="en">written by the assistant, sent to execute</span><span data-l="fr">écrit par l'assistant, envoyé à execute</span></span>
+vms = (await call_tool("vm_list", {"state": "poweroff"}))["vms"]
+for v in vms:
+    await call_tool("vm_start", {"vm": f'{v["provider"]}:{v["name"]}', "dry_run": True})</div>
+    <p class="note"><span data-l="en">Lists every powered-off VM across all hypervisors and previews starting each one. With <code>dry_run</code>, nothing changes. This is the example from the Code Mode guide.</span><span data-l="fr">Liste toutes les VM éteintes, tous hyperviseurs confondus, et simule le démarrage de chacune. Avec <code>dry_run</code>, rien ne change. C'est l'exemple du guide Code Mode.</span></p>
+  </div>
+  <h3 class="sub3"><span data-l="en">Every call inside the script goes through the same guard</span><span data-l="fr">Chaque appel du script passe par la même garde</span></h3>
+  <div class="guard" id="guard">
+    <span class="g act"><span data-l="en">permission level</span><span data-l="fr">niveau de permission</span></span>
+    <span class="g"><span data-l="en">allow-list</span><span data-l="fr">liste d'autorisation</span></span>
+    <span class="g"><span data-l="en">per-VM ceiling</span><span data-l="fr">plafond par VM</span></span>
+    <span class="g"><span data-l="en">change-rate limit</span><span data-l="fr">limite de fréquence</span></span>
+    <span class="g"><span data-l="en">audit log</span><span data-l="fr">journal d'audit</span></span>
+  </div>
+  <p class="note"><span data-l="en">Limits on tool calls per script and on script duration also apply. The script runs in a sandbox: Monty when it can start, otherwise vmloom's built-in interpreter, which never uses <code>exec</code> or <code>eval</code>, loads no modules and runs only allowed functions. That interpreter is recent code, covered by attack tests; Monty is preferred when it works.</span><span data-l="fr">Des limites sur le nombre d'appels par script et sur sa durée s'appliquent aussi. Le script s'exécute dans un bac à sable : Monty quand il démarre, sinon l'interpréteur intégré de vmloom, qui n'utilise jamais <code>exec</code> ni <code>eval</code>, ne charge aucun module et n'exécute que les fonctions autorisées. Cet interpréteur est du code récent, couvert par des tests d'attaque ; Monty est préféré quand il fonctionne.</span></p>
+</section>
+
+
+<section id="permissions" class="rv">
+  <h2><span data-l="en">An assistant can ask. Only you can allow more.</span><span data-l="fr">L'assistant peut demander. Vous seul autorisez plus.</span></h2>
+  <p class="sec-p"><span data-l="en">vmloom starts read-only. The ceiling can only be raised by a person, in a terminal, by typing the exact name of the VM. Try it: set a ceiling, then tap an action.</span><span data-l="fr">vmloom démarre en lecture seule. Le plafond ne se relève que par une personne, dans un terminal, en tapant le nom exact de la VM. Essayez : choisissez un plafond, puis touchez une action.</span></p>
+  <div class="sim" id="sim">
+    <div class="sim-h"><span class="t"><span data-l="en">ceiling set by a human</span><span data-l="fr">plafond fixé par un humain</span></span>
+      <span class="seg" role="group" aria-label="Ceiling"><button data-lv="read" aria-pressed="true">read</button><button data-lv="exec" aria-pressed="false">exec</button><button data-lv="full" aria-pressed="false">full</button></span></div>
+    <div class="sim-b">
+      <div class="grp"><h4>read</h4><div class="chips" data-need="read"><button class="chip">vm_list</button><button class="chip">vm_info</button><button class="chip">vm_health</button><button class="chip">vm_logs</button><button class="chip">snapshot_list</button></div></div>
+      <div class="grp"><h4>exec</h4><div class="chips" data-need="exec"><button class="chip">vm_start</button><button class="chip">vm_shutdown</button><button class="chip">vm_pause</button><button class="chip">vm_resume</button><button class="chip">vm_save_state</button><button class="chip">vm_poweroff</button><button class="chip">snapshot_take</button></div></div>
+      <div class="grp"><h4>full</h4><div class="chips" data-need="full"><button class="chip">snapshot_restore</button><button class="chip">snapshot_delete</button></div></div>
+      <div class="verdict" id="verdict" aria-live="polite"><span data-l="en">Tap an action to see what vmloom does with it.</span><span data-l="fr">Touchez une action pour voir ce que vmloom en fait.</span></div>
+    </div>
+  </div>
+  <p class="note"><span data-l="en">Also: per-VM allow-lists and ceilings, a rate limit on changes, a dry-run for every action, and an audit log. In read mode, <code>vmloom start</code> is refused with exit code 3.</span><span data-l="fr">Aussi : listes d'autorisation et plafonds par VM, limite de fréquence des changements, simulation (dry-run) pour chaque action et journal d'audit. En mode lecture, <code>vmloom start</code> est refusé avec le code de sortie 3.</span></p>
+</section>
+
+
+<section class="rv">
+  <h2><span data-l="en">It says what it did not check.</span><span data-l="fr">Il dit ce qu'il n'a pas vérifié.</span></h2>
+  <p class="sec-p"><span data-l="en">Every action returns one of three outcomes. vmloom never claims a success it has not confirmed.</span><span data-l="fr">Chaque action renvoie l'un de trois résultats. vmloom ne prétend jamais à un succès qu'il n'a pas confirmé.</span></p>
+  <div class="states">
+    <div class="state s-ok"><code>verified</code><p><span data-l="en">The command ran and the new state was read back.</span><span data-l="fr">La commande a été exécutée et le nouvel état a été relu.</span></p></div>
+    <div class="state s-warn"><code>completed_unverified</code><p><span data-l="en">The command ran, but the result could not be confirmed.</span><span data-l="fr">La commande a été exécutée, mais le résultat n'a pas pu être confirmé.</span></p></div>
+    <div class="state s-plan"><code>planned</code><p><span data-l="en">Dry-run: nothing was changed.</span><span data-l="fr">Simulation : rien n'a été modifié.</span></p></div>
+  </div>
+</section>
+
+<section id="hypervisors" class="rv">
+  <h2><span data-l="en">What works today.</span><span data-l="fr">Ce qui fonctionne aujourd'hui.</span></h2>
+  <p class="sec-p"><span data-l="en">Support means validated on real machines, not only in unit tests. The other adapters ship and are tested against simulated output, but are not covered by the support promise yet.</span><span data-l="fr">« Pris en charge » signifie validé sur de vraies machines, pas seulement en tests unitaires. Les autres adaptateurs sont livrés et testés sur des sorties simulées, mais ne sont pas encore couverts par la promesse de support.</span></p>
+  <div class="tablewrap"><table>
+    <thead><tr><th><span data-l="en">Hypervisor</span><span data-l="fr">Hyperviseur</span></th><th><span data-l="en">Status</span><span data-l="fr">Statut</span></th><th><span data-l="en">Note</span><span data-l="fr">Remarque</span></th></tr></thead>
+    <tbody>
+      <tr data-t="vbox"><td><i class="dot" style="background:var(--t-vbox)"></i>VirtualBox</td><td><span class="tag sup"><span data-l="en">supported</span><span data-l="fr">pris en charge</span></span></td><td><span data-l="en">Full lifecycle and snapshots validated on Windows 11.</span><span data-l="fr">Cycle de vie complet et snapshots validés sous Windows 11.</span></td></tr>
+      <tr data-t="vmw"><td><i class="dot" style="background:var(--t-vmw)"></i>VMware Workstation / Player</td><td><span class="tag sup"><span data-l="en">supported</span><span data-l="fr">pris en charge</span></span></td><td><span data-l="en">Validated with Workstation. Player not tested separately. <code>vmrun</code> cannot pause or restore some states.</span><span data-l="fr">Validé avec Workstation. Player non testé séparément. <code>vmrun</code> ne gère pas la pause ni certaines restaurations.</span></td></tr>
+      <tr data-t="libvirt"><td><i class="dot" style="background:var(--t-libvirt)"></i>libvirt / QEMU</td><td><span class="tag exp"><span data-l="en">experimental</span><span data-l="fr">expérimental</span></span></td><td><span data-l="en">Real-host validation planned for the next minor version.</span><span data-l="fr">Validation sur hôte réel prévue pour la prochaine version mineure.</span></td></tr>
+      <tr data-t="hyperv"><td><i class="dot" style="background:var(--t-hyperv)"></i>Hyper-V</td><td><span class="tag exp"><span data-l="en">experimental</span><span data-l="fr">expérimental</span></span></td><td><span data-l="en">Real-host validation planned for the next minor version.</span><span data-l="fr">Validation sur hôte réel prévue pour la prochaine version mineure.</span></td></tr>
+      <tr data-t="proxmox"><td><i class="dot" style="background:var(--t-proxmox)"></i>Proxmox VE</td><td><span class="tag exp"><span data-l="en">experimental</span><span data-l="fr">expérimental</span></span></td><td><span data-l="en">Through the REST API.</span><span data-l="fr">Via l'API REST.</span></td></tr>
+    </tbody></table></div>
+</section>
+
+<section class="rv">
+  <h2><span data-l="en">Test it on your own machine.</span><span data-l="fr">Testez-le sur votre propre machine.</span></h2>
+  <p class="sec-p"><span data-l="en"><code>vmloom validate --live</code> creates a throwaway VM with your hypervisor's own tool, drives it through the real lifecycle, deletes it, and writes an anonymized report you can share.</span><span data-l="fr"><code>vmloom validate --live</code> crée une VM jetable avec l'outil de votre hyperviseur, la pilote sur tout son cycle de vie, la supprime, et écrit un rapport anonymisé que vous pouvez partager.</span></p>
+  <div class="res">
+    <div class="card"><div class="stat"><span data-count="31">31</span> / 0<small>VirtualBox · <span data-l="en">passed / failed, 1 warning, 4 skipped</span><span data-l="fr">réussis / échecs, 1 avertissement, 4 ignorés</span></small></div></div>
+    <div class="card"><div class="stat"><span data-count="27">27</span> / 0<small>VMware Workstation · <span data-l="en">passed / failed, 3 warnings (known <code>vmrun</code> limits), 6 skipped</span><span data-l="fr">réussis / échecs, 3 avertissements (limites connues de <code>vmrun</code>), 6 ignorés</span></small></div></div>
+  </div>
+  <p class="note"><span data-l="en">Results from one Windows 11 PC, reported by the maintainer. Run it yourself: your hardware may differ.</span><span data-l="fr">Résultats d'un PC Windows 11, rapportés par le mainteneur. Lancez-le vous-même : votre matériel peut différer.</span></p>
+</section>
+
+<section id="start" class="rv">
+  <h2><span data-l="en">Connect it in two commands.</span><span data-l="fr">Connectez-le en deux commandes.</span></h2>
+  <p class="sec-p"><span data-l="en">Pick your client. vmloom writes its configuration for you and can remove it again.</span><span data-l="fr">Choisissez votre client. vmloom écrit sa configuration pour vous et peut la retirer.</span></p>
+  <div class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" aria-selected="true" data-tg="vscode">VS Code</button>
+    <button class="tab" role="tab" aria-selected="false" data-tg="claude-desktop">Claude Desktop</button>
+    <button class="tab" role="tab" aria-selected="false" data-tg="cursor">Cursor</button>
+    <button class="tab" role="tab" aria-selected="false" data-tg="gemini">Gemini CLI</button>
+    <button class="tab" role="tab" aria-selected="false" data-tg="codex">Codex</button>
+  </div>
+  <div class="pre" id="clientpre"><span class="c"># 1</span>  pip install vmloom
+<span class="c"># 2</span>  vmloom client add --target <b id="tg">vscode</b></div>
+  <p class="note"><span data-l="en">Guides for each client are in the documentation. The Gemini CLI and Codex entries follow their official formats but have not been exercised inside the apps yet. On Windows, if <code>vmloom.exe</code> is blocked, use <code>python -m vmloom</code>.</span><span data-l="fr">Un guide par client est dans la documentation. Les entrées Gemini CLI et Codex suivent leurs formats officiels mais n'ont pas encore été essayées dans les applications. Sous Windows, si <code>vmloom.exe</code> est bloqué, utilisez <code>python -m vmloom</code>.</span></p>
+</section>
+
+<section id="roadmap" class="rv">
+  <h2><span data-l="en">Where it is going.</span><span data-l="fr">Où il va.</span></h2>
+  <p class="sec-p"><span data-l="en">A plan, not a promise. Each step ships only once it has been checked on real machines.</span><span data-l="fr">Un plan, pas une promesse. Chaque étape ne sort qu'une fois vérifiée sur de vraies machines.</span></p>
+  <div class="road">
+    <div class="rs now"><h3>0.1</h3><p><span data-l="en">VirtualBox and VMware supported. Code Mode, permissions, live validation.</span><span data-l="fr">VirtualBox et VMware pris en charge. Code Mode, permissions, validation réelle.</span></p></div>
+    <div class="rs"><h3>0.2</h3><p><span data-l="en">libvirt and Hyper-V validated on real hosts. Guest IP check with guest tools.</span><span data-l="fr">libvirt et Hyper-V validés sur hôtes réels. Contrôle de l'IP invitée avec les outils invités.</span></p></div>
+    <div class="rs"><h3>0.3</h3><p><span data-l="en">Proxmox and Windows Server. Client entries checked inside the real apps.</span><span data-l="fr">Proxmox et Windows Server. Entrées clients vérifiées dans les vraies applications.</span></p></div>
+    <div class="rs"><h3>1.0</h3><p><span data-l="en">Five hypervisors validated, tool contract frozen, outside feedback received.</span><span data-l="fr">Cinq hyperviseurs validés, contrat des outils figé, retours extérieurs reçus.</span></p></div>
+  </div>
+</section>
+
+
+<footer>
+  <div class="fl">
+    <a href="https://github.com/fkmott/vmloom">GitHub</a>
+    <a href="https://pypi.org/project/vmloom/">PyPI</a>
+    <a href="https://github.com/fkmott/vmloom/blob/main/CHANGELOG.md"><span data-l="en">Changelog</span><span data-l="fr">Journal des changements</span></a>
+    <a href="https://github.com/fkmott/vmloom/blob/main/SECURITY.md"><span data-l="en">Security</span><span data-l="fr">Sécurité</span></a>
+  </div>
+  <div>vmloom · Apache-2.0 · © 2026 FKMOTT</div>
+</footer>
+</div>
+
+<script>
+(function(){
+  var root=document.documentElement, en=document.getElementById('b-en'), fr=document.getElementById('b-fr');
+  function lang(l){root.lang=l;en.setAttribute('aria-pressed',l==='en');fr.setAttribute('aria-pressed',l==='fr');try{localStorage.setItem('vml-lang',l)}catch(e){}}
+  var saved=null;try{saved=localStorage.getItem('vml-lang')}catch(e){}
+  lang(saved||((navigator.language||'en').toLowerCase().indexOf('fr')===0?'fr':'en'));
+  en.onclick=function(){lang('en')};fr.onclick=function(){lang('fr')};
+  document.getElementById('theme').onclick=function(){
+    var dark=root.getAttribute('data-theme')==='dark'||(!root.getAttribute('data-theme')&&matchMedia('(prefers-color-scheme: dark)').matches);
+    root.setAttribute('data-theme',dark?'light':'dark');
+  };
+  document.querySelectorAll('[data-copy]').forEach(function(b){b.onclick=function(){
+    var t=b.getAttribute('data-copy');
+    function ok(){var o=b.textContent;b.textContent='✓';setTimeout(function(){b.textContent=o},1200)}
+    try{navigator.clipboard.writeText(t).then(ok,function(){})}catch(e){}
+  }});
+})();
+
+(function(){
+  var root=document.documentElement; root.classList.add('js');
+  var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduce){document.querySelectorAll('.pulse').forEach(function(e){e.remove()})}
+  // reveal
+  var rv=document.querySelectorAll('.rv');
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.08});
+    rv.forEach(function(e){io.observe(e)});
+  }
+  setTimeout(function(){rv.forEach(function(e){e.classList.add('in')})},2500);
+  // progress + nav
+  var prog=document.getElementById('prog'),nav=document.getElementById('nav');
+  var links=[].slice.call(document.querySelectorAll('.nav-r a.l[href^="#"]'));
+  var secs=links.map(function(a){return document.querySelector(a.getAttribute('href'))});
+  function onscroll(){
+    var h=document.documentElement.scrollHeight-innerHeight;
+    prog.style.transform='scaleX('+(h>0?Math.min(1,scrollY/h):0)+')';
+    nav.classList.toggle('stuck',scrollY>8);
+    var cur=-1;secs.forEach(function(s,i){if(s&&s.getBoundingClientRect().top<innerHeight*.4)cur=i});
+    links.forEach(function(a,i){a.classList.toggle('cur',i===cur)});
+  }
+  addEventListener('scroll',onscroll,{passive:true});onscroll();
+  // highlight thread from label or table row
+  var loom=document.getElementById('loom');
+  function hl(t){
+    loom.classList.toggle('hl',!!t);
+    loom.querySelectorAll('[data-t]').forEach(function(e){e.classList.toggle('on',e.getAttribute('data-t')===t)});
+  }
+  document.querySelectorAll('#loom [data-t], #hypervisors tr[data-t]').forEach(function(e){
+    e.addEventListener('mouseenter',function(){hl(e.getAttribute('data-t'))});
+    e.addEventListener('mouseleave',function(){hl(null)});
+  });
+  // code mode flow
+  var steps=[].slice.call(document.querySelectorAll('#flow .step')),si=0,paused=false;
+  var fl=document.getElementById('flow');
+  fl.addEventListener('mouseenter',function(){paused=true});fl.addEventListener('mouseleave',function(){paused=false});
+  steps.forEach(function(st,i){st.addEventListener('click',function(){si=i;steps.forEach(function(x,k){x.classList.toggle('act',k===i)})})});
+  if(!reduce)setInterval(function(){if(paused)return;si=(si+1)%steps.length;steps.forEach(function(x,k){x.classList.toggle('act',k===si)})},2400);
+  // permission simulator
+  var LV={read:0,exec:1,full:2},lvl='read',sel=null;
+  var T={
+    en:{ok:function(n,need){return '<b>allowed</b> · '+n+' needs '+need+(need==='full'?', and only after the exact VM name is typed as confirmation.':'. vmloom runs it, then reads the state back to confirm.')},
+        no:function(n,need){return '<b>refused</b> · '+n+' needs '+need+', the ceiling is '+lvl+'. Only a person can raise it, in a terminal, by typing the VM name.'},
+        idle:'Tap an action to see what vmloom does with it.'},
+    fr:{ok:function(n,need){return '<b>autorisé</b> · '+n+' demande '+need+(need==='full'?', et seulement après saisie du nom exact de la VM en confirmation.':'. vmloom l\'exécute puis relit l\'état pour confirmer.')},
+        no:function(n,need){return '<b>refusé</b> · '+n+' demande '+need+', le plafond est '+lvl+'. Seule une personne peut le relever, dans un terminal, en tapant le nom de la VM.'},
+        idle:'Touchez une action pour voir ce que vmloom en fait.'}
+  };
+  var sim=document.getElementById('sim'),verdict=document.getElementById('verdict');
+  function paint(){
+    sim.querySelectorAll('.chips').forEach(function(g){
+      var need=g.getAttribute('data-need');
+      g.querySelectorAll('.chip').forEach(function(c){
+        var ok=LV[lvl]>=LV[need];c.classList.toggle('ok',ok);c.classList.toggle('no',!ok);
+        c.setAttribute('aria-pressed',String(c===sel));
+      });
+    });
+    sim.querySelectorAll('[data-lv]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-lv')===lvl))});
+    var L=root.lang==='fr'?'fr':'en';
+    if(!sel){verdict.className='verdict';verdict.innerHTML=T[L].idle;return}
+    var need=sel.parentNode.getAttribute('data-need'),ok=LV[lvl]>=LV[need];
+    verdict.className='verdict '+(ok?'ok':'no');
+    verdict.innerHTML=(ok?T[L].ok:T[L].no)('<code>'+sel.textContent+'</code>',need);
+  }
+  sim.querySelectorAll('[data-lv]').forEach(function(b){b.onclick=function(){lvl=b.getAttribute('data-lv');paint()}});
+  sim.querySelectorAll('.chip').forEach(function(c){c.onclick=function(){sel=c;paint()}});
+  document.getElementById('b-en').addEventListener('click',paint);document.getElementById('b-fr').addEventListener('click',paint);
+  paint();
+  // client tabs
+  var tabs=document.querySelectorAll('#tabs .tab');
+  tabs.forEach(function(t){t.onclick=function(){tabs.forEach(function(x){x.setAttribute('aria-selected',String(x===t))});document.getElementById('tg').textContent=t.getAttribute('data-tg')}});
+  // count up
+  document.querySelectorAll('[data-count]').forEach(function(el){
+    var end=+el.getAttribute('data-count');if(reduce||!('IntersectionObserver' in window))return;
+    var o=new IntersectionObserver(function(es){if(es[0].isIntersecting){o.disconnect();var t0=performance.now();(function f(n){var p=Math.min(1,(n-t0)/900);el.textContent=Math.round(end*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)})(t0)}},{threshold:.6});
+    o.observe(el);
+  });
+})();
+
+(function(){
+  var gs=[].slice.call(document.querySelectorAll('#guard .g')),gi=0;
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(function(){gi=(gi+1)%gs.length;gs.forEach(function(x,k){x.classList.toggle('act',k===gi)})},1100);
+})();
+
+(function(){document.querySelectorAll('.ver').forEach(function(e){if(e.textContent.indexOf('{{')>-1)e.textContent='dev'})})();
+</script>

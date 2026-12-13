@@ -1,8 +1,8 @@
 # Hypervisors
 
-In **v0.1.0, VirtualBox and VMware Workstation/Player are the supported providers**. Real-machine validation was performed with VirtualBox and VMware Workstation; VMware Player was not validated separately. The other adapters are experimental: they may work, but are not covered by this release's compatibility or support guarantee.
+In **v0.1.1, VirtualBox and VMware Workstation/Player remain the supported providers**, carrying forward the v0.1.0 scope. Real-machine validation was performed for v0.1.0 with VirtualBox and VMware Workstation; VMware Player was not validated separately. The other adapters are experimental: they may work, but are not covered by the v0.1.1 compatibility or support guarantee.
 
-| Hypervisor | v0.1.0 status | Needs | Configuration |
+| Hypervisor | v0.1.1 status | Needs | Configuration |
 |---|---|---|---|
 | VirtualBox | Supported and verified | `VBoxManage` installed | none |
 | VMware Workstation / Player | Supported; Workstation verified, Player not validated separately | `vmrun`; VMs under `Documents\Virtual Machines` | `providers.vmware.vm_dirs` if elsewhere |
