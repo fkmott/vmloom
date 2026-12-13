@@ -1,4 +1,35 @@
-<title>vmloom</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vmloom - MCP server for controlled VM operations</title>
+<meta name="description" content="An MCP server for controlled VM operations using Code Mode. VirtualBox and VMware are supported; libvirt/QEMU, Hyper-V and Proxmox are experimental.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://fkmott.github.io/vmloom/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://fkmott.github.io/vmloom/">
+<meta property="og:title" content="vmloom - MCP server for controlled VM operations">
+<meta property="og:description" content="An MCP server for controlled VM operations using Code Mode. VirtualBox and VMware are supported; libvirt/QEMU, Hyper-V and Proxmox are experimental.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="vmloom - MCP server for controlled VM operations">
+<meta name="twitter:description" content="An MCP server for controlled VM operations using Code Mode. VirtualBox and VMware are supported; libvirt/QEMU, Hyper-V and Proxmox are experimental.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "vmloom",
+  "applicationCategory": "DeveloperApplication",
+  "description": "An MCP server for controlled VM operations using Code Mode. VirtualBox and VMware are supported; libvirt/QEMU, Hyper-V and Proxmox are experimental.",
+  "softwareVersion": "{{VERSION}}",
+  "url": "https://fkmott.github.io/vmloom/",
+  "downloadUrl": "https://pypi.org/project/vmloom/",
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "inLanguage": ["en", "fr"]
+}
+</script>
 <meta name="claude:search" content="Landing page for vmloom, an open-source MCP server that lets AI assistants manage VirtualBox, VMware, libvirt, Hyper-V and Proxmox virtual machines with a permission ceiling. Shows install commands, the three-tool Code Mode, supported hypervisors and real validation results. Bilingual English and French, light and dark.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -175,7 +206,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .g{font:500 13.5px var(--mono);padding:8px 12px;border:1px solid var(--line);border-radius:8px;color:var(--muted);transition:all .3s}
 .g.act{border-color:var(--accent);color:var(--fg);background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
 </style>
+</head>
 
+<body>
 <div class="wrap">
 <div class="prog" id="prog"></div>
 <nav class="top" id="nav">
@@ -465,3 +498,5 @@ for v in vms:
 
 (function(){document.querySelectorAll('.ver').forEach(function(e){if(e.textContent.indexOf('{{')>-1)e.textContent='dev'})})();
 </script>
+</body>
+</html>

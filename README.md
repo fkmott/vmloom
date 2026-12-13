@@ -10,7 +10,7 @@ pip install vmloom
 uvx vmloom
 ```
 
-[Français](README.fr.md) · [Documentation](docs/getting-started.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+[Website](https://fkmott.github.io/vmloom/) · [Français](README.fr.md) · [Documentation](docs/getting-started.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 **v0.1.1 supported scope (unchanged from v0.1.0): VirtualBox and VMware Workstation/Player.** Real-machine validation was performed for v0.1.0 with VirtualBox and VMware Workstation; VMware Player was not validated separately. Adapters for libvirt/QEMU, Hyper-V and Proxmox VE are experimental and are not covered by v0.1.1's support or compatibility guarantee.
 
