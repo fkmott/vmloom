@@ -4,10 +4,10 @@ Un seul serveur MCP pour VirtualBox et VMware (pris en charge en v0.1.0), avec d
 
 ```bash
 pip install vmloom
+uvx vmloom
 ```
 
-<!-- ![Démonstration animée de vmloom](docs/assets/demo.gif) -->
-<!-- Ajouter ici le GIF fourni par le propriétaire lorsqu'il sera disponible. -->
+![Relecture animée du transcript PowerShell de vmloom sous Windows avec VirtualBox](docs/assets/demo.gif)
 
 [English](README.md) · [Documentation](docs/fr/demarrage.md) · [Sécurité](SECURITY.md) · [Journal des changements](CHANGELOG.md)
 

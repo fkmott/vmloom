@@ -1,6 +1,6 @@
 # MCP registry listing
 
-Use this metadata when preparing a vmloom listing. The project owner submits it from their own account; do not submit on the owner's behalf.
+This page provides metadata for a vmloom listing; registry submissions are handled separately.
 
 - **Name:** vmloom
 - **Description:** An MCP server for controlled VM operations with three meta-tools and a human-controlled permission ceiling; v0.1.0 supports VirtualBox and VMware, while other adapters remain experimental.
