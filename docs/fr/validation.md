@@ -4,7 +4,7 @@
 
 Les tests unitaires ne confirment pas le comportement d'un hyperviseur sur votre machine. `validate` exécute des vérifications en lecture seule sur les fournisseurs configurés et enregistre un rapport anonymisé. Le mode facultatif `--live` crée aussi une petite VM temporaire pour vérifier les opérations de vmloom.
 
-Pour la version **v0.1.0**, le périmètre pris en charge est **VirtualBox et VMware Workstation/Player**. Les essais sur machine réelle ont été effectués avec VirtualBox et VMware Workstation ; VMware Player n'a pas été validé séparément. Les autres fournisseurs sont expérimentaux et n'étendent pas la garantie de prise en charge de v0.1.0.
+En **v0.1.1**, le périmètre pris en charge reste **VirtualBox et VMware Workstation/Player**, comme en v0.1.0. Les essais sur machine réelle ont été effectués pour la v0.1.0 avec VirtualBox et VMware Workstation ; VMware Player n'a pas été validé séparément. Les autres fournisseurs restent expérimentaux et n'étendent pas la garantie de prise en charge de la v0.1.1.
 
 ## Vérifications en lecture seule
 

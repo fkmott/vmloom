@@ -4,7 +4,7 @@
 
 ## 1. Install
 
-Requires Python 3.12+ and VirtualBox or VMware Workstation/Player for the supported v0.1.0 experience. Real-machine validation was performed with VirtualBox and VMware Workstation; VMware Player was not validated separately. Adapters for libvirt/QEMU, Hyper-V and Proxmox VE are experimental and are not covered by this release's support guarantee.
+Requires Python 3.12+ and VirtualBox or VMware Workstation/Player. The v0.1.1 release carries forward the v0.1.0 support scope. Real-machine validation was performed for v0.1.0 with VirtualBox and VMware Workstation; VMware Player was not validated separately. Adapters for libvirt/QEMU, Hyper-V and Proxmox VE remain experimental and are not covered by v0.1.1's support guarantee.
 
 ```bash
 pip install vmloom
@@ -20,7 +20,7 @@ uvx vmloom doctor
 ```
 
 `init` writes the configuration, runs a self-test (MCP server and a Code Mode script) and prints the block to paste into your MCP client. Use `--yes --plain` in scripts.
-It may also detect experimental adapters; their detection does not make them supported in v0.1.0. Select `virtualbox` or `vmware` explicitly when operating VMs.
+It may also detect experimental adapters; their detection does not make them supported in v0.1.1. Select `virtualbox` or `vmware` explicitly when operating VMs.
 If you ran `init` with `uvx`, use the `uvx` client configuration in [Connecting AI tools](clients.md) instead of pasting the interpreter path printed by `init`.
 
 ## 2. First commands (read-only, safe)
@@ -33,7 +33,7 @@ If you ran `init` with `uvx`, use the `uvx` client configuration in [Connecting 
 | `vmloom start "virtualbox:My VM" --dry-run` | the exact command, **nothing is run** |
 | `vmloom guide` | the useful commands in order, safest first |
 
-Quote VM names that contain spaces. Use `--provider virtualbox` or `--provider vmware` to stay within the supported v0.1.0 scope; prefix duplicate VM names with the provider (`virtualbox:My VM`).
+Quote VM names that contain spaces. Use `--provider virtualbox` or `--provider vmware` to stay within the supported v0.1.1 scope; prefix duplicate VM names with the provider (`virtualbox:My VM`).
 
 ## 3. Try it safely on your own VM
 
