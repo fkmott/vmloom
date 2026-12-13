@@ -2,6 +2,10 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow [Semantic Versioning](https://semver.org/) once 1.0 is reached; before that, minor versions may change the interface.
 
+## [0.1.1] — 2026-12-13
+
+Documentation and metadata: pip/uvx installation, MCP registry metadata, continuous integration. No functional changes.
+
 ## [0.1.0] — 2026-12-12
 
 First public release.
