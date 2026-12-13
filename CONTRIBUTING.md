@@ -12,11 +12,12 @@ python -m pytest -q          # a few minutes; no test touches a real VM
 ## Maintainer release process
 
 1. Update the version in `pyproject.toml` and add release notes to `CHANGELOG.md`.
-2. Push the matching `vX.Y.Z` tag, then run **Publish to PyPI** from GitHub Actions with that tag to publish to TestPyPI.
+2. Push the matching `vX.Y.Z` tag, then run **Publish to PyPI** from GitHub Actions with that tag and target `testpypi`.
 3. Verify the TestPyPI package and confirm CI is green before publishing the GitHub release from the same tag.
 4. Approve the `pypi` environment deployment to publish the release to PyPI.
 
 Publishing uses trusted publishing; no PyPI API token is stored in GitHub.
+For a release that predates this workflow, run it again with target `pypi` after the TestPyPI check. Future releases publish from the GitHub release event.
 
 ## Principles
 

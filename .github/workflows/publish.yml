@@ -10,6 +10,14 @@ on:
         required: true
         default: "v0.1.0"
         type: string
+      target:
+        description: "TestPyPI is the default; PyPI requires approval in the pypi environment"
+        required: true
+        default: testpypi
+        type: choice
+        options:
+          - testpypi
+          - pypi
 
 permissions:
   contents: read
@@ -59,7 +67,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
     runs-on: ubuntu-latest
     environment:
-      name: ${{ github.event_name == 'release' && 'pypi' || 'testpypi' }}
+      name: ${{ github.event_name == 'release' && 'pypi' || inputs.target }}
     permissions:
       id-token: write
     steps:
@@ -70,11 +78,11 @@ jobs:
           path: dist/
 
       - name: Publish to TestPyPI
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi'
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           repository-url: https://test.pypi.org/legacy/
 
       - name: Publish to PyPI
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.target == 'pypi')
         uses: pypa/gh-action-pypi-publish@release/v1
