@@ -2,6 +2,8 @@
 
 Un seul serveur MCP pour VirtualBox et VMware (pris en charge en v0.1.0), avec des adaptateurs expérimentaux pour libvirt/QEMU, Hyper-V et Proxmox ; l'IA ne voit que trois méta-outils au lieu de 26 outils distincts, avec un plafond de permissions que seul un humain peut relever et des résultats marqués `verified`, `completed_unverified` ou `planned`.
 
+<!-- mcp-name: io.github.fkmott/vmloom -->
+
 ```bash
 pip install vmloom
 # Ou lancer sans installation persistante (nécessite uv) :
