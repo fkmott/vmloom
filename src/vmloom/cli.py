@@ -341,7 +341,8 @@ def doctor_cmd(refresh_probe: bool = typer.Option(False, "--retest", help="Re-te
                 extra = f" ({asyncio.run(ex.run(Command(prov.bin, ('--version',), 10))).stdout})"
             except VmloomError:
                 pass
-        if not cls.validated:
+        validated = cls.validated_for(cfg.provider_cfg(name)) if hasattr(cls, "validated_for") else cls.validated
+        if not validated:
             extra += t("doctor_experimental", LANG)
         typer.echo(f"[{ok}] " + t("doctor_provider_ok", LANG, name=label, path=prov.bin, extra=extra))
     if os.name != "nt" and sys.platform != "darwin" and "libvirt" in PROVIDERS:
@@ -553,8 +554,9 @@ def plan_list_cmd(json_: bool = JSON):
         _dump({"plans": plans})
         return
     for p in plans:
+        target_text = ", ".join(t["ref"] for t in p.get("targets", [])) or f'{p["provider"]}:{p["vm"]}'
         typer.echo(f'{p["id"]}  {p["status"]:<9} {"approuvé" if p["approved"] and LANG == "fr" else ("approved" if p["approved"] else "-"):<9} '
-                   f'{p["provider"]}:{p["vm"]}  {p["title"]}  ({p["steps"]})')
+                   f'{target_text}  {p["title"]}  ({p["steps"]})')
 
 
 @_sub(plan_app, ["show", "voir"], "cli_plan")
@@ -574,6 +576,9 @@ def plan_approve_cmd(plan_id: str):
     except VmloomError as e:
         _fail(e)
     typer.echo(t("plan_approve_warn", LANG, ident=plan["id"], vm=plan["vm"], provider=plan["provider"], title=plan["title"]))
+    if plan.get("targets"):
+        label = "VM ciblées" if LANG == "fr" else "VM targets"
+        typer.echo(f'  {label} : {", ".join(target["ref"] for target in plan["targets"])}')
     for i, st in enumerate(plan["steps"], 1):
         typer.echo(f'  {i}. ' + ", ".join(f"{k}={v}" for k, v in st.items()))
     if not _is_tty():
@@ -586,7 +591,9 @@ def plan_approve_cmd(plan_id: str):
         P.approve(P.Store(svc.cfg.data_dir), plan["id"])
     except VmloomError as e:
         _fail(e)
-    svc.audit.write(source="cli", tty=True, tool="plan_approved", plan=plan["id"], vm=plan["vm"], allowed=True)
+    audit_targets = {"targets": plan["targets"]} if plan.get("targets") else {}
+    svc.audit.write(source="cli", tty=True, tool="plan_approved", plan=plan["id"], vm=plan["vm"],
+                    allowed=True, **audit_targets)
     typer.echo(t("plan_approved", LANG, ttl=plan["ttl_s"]))
 
 
@@ -594,7 +601,8 @@ def plan_approve_cmd(plan_id: str):
 def plan_apply_cmd(plan_id: str):
     job = _run(_svc().plan_apply(plan_id))
     for st in job["steps"]:
-        typer.echo(f'  {st["i"]}. {st["op"]:<13} {st["status"]:<7} {st.get("detail", "")}')
+        target = f' {st["vm"]}' if st.get("vm") else ""
+        typer.echo(f'  {st["i"]}. {st["op"]:<13}{target} {st["status"]:<7} {st.get("detail", "")}')
     typer.echo(f'{job["status"].upper()}' + (f' - {job["error"]}' if job.get("error") else ""))
     raise typer.Exit(0 if job["status"] == "done" else 1)
 

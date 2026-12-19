@@ -1,6 +1,6 @@
 # vmloom
 
-One MCP server for VirtualBox and VMware (supported in v0.1.1), with experimental adapters for libvirt/QEMU, Hyper-V and Proxmox; the AI sees only three meta-tools instead of 26 separate tools, a permission ceiling only a human can raise, and outcomes explicitly marked `verified`, `completed_unverified` or `planned`.
+One MCP server for VirtualBox and VMware Workstation (supported in v0.2.0), with experimental adapters for VMware Player/Fusion, libvirt/QEMU, Hyper-V and Proxmox; the AI sees only three meta-tools instead of 26 separate tools, a permission ceiling only a human can raise, and outcomes explicitly marked `verified`, `completed_unverified` or `planned`.
 
 <!-- mcp-name: io.github.fkmott/vmloom -->
 
@@ -12,7 +12,7 @@ uvx vmloom
 
 [Website](https://fkmott.github.io/vmloom/) · [Français](README.fr.md) · [Documentation](docs/getting-started.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
-**v0.1.1 supported scope (unchanged from v0.1.0): VirtualBox and VMware Workstation/Player.** Real-machine validation was performed for v0.1.0 with VirtualBox and VMware Workstation; VMware Player was not validated separately. Adapters for libvirt/QEMU, Hyper-V and Proxmox VE are experimental and are not covered by v0.1.1's support or compatibility guarantee.
+**v0.2.0 supported scope: VirtualBox and VMware Workstation.** VMware Player and Fusion are available as adapter variants but have not been independently validated and are not covered by the support guarantee. Adapters for libvirt/QEMU, Hyper-V and Proxmox VE are experimental and are not covered by v0.2.0's support or compatibility guarantee.
 
 [![CI](https://github.com/fkmott/vmloom/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fkmott/vmloom/actions/workflows/ci.yml)
 [![PyPI version](https://img.shields.io/pypi/v/vmloom)](https://pypi.org/project/vmloom/)
@@ -29,21 +29,22 @@ uvx vmloom
 - **Bilingual.** The command line and messages work in English and French. MCP tool names stay in English: they are the stable contract with the AI.
 - **Verified on real machines.** `vmloom validate --live` checks vmloom against real hypervisors using a throwaway VM and produces anonymized reports.
 
-## v0.1.1 support status
+## v0.2.0 support status
 
-vmloom is an **early release**: the interface may still change before 1.0. The v0.1.1 release carries forward the support scope established in v0.1.0: only the first two providers below are supported. The experimental adapters are listed for transparency, not as a promise of production readiness.
+vmloom is an **early release**: the interface may still change before 1.0. The v0.2.0 release supports VirtualBox and VMware Workstation. The experimental adapters are listed for transparency, not as a promise of production readiness.
 
-| Hypervisor | Tool | v0.1.1 status |
+| Hypervisor | Tool | v0.2.0 status |
 |---|---|---|
 | VirtualBox | `VBoxManage` | **Supported and verified** on Windows 11: full lifecycle, including the *aborted* state |
-| VMware Workstation / Player | `vmrun` | **Supported**; Workstation verified on Windows 11, Player not validated separately. Limits: `vmrun` cannot report *paused* or confirm a snapshot restore |
+| VMware Workstation | `vmrun` | **Supported and verified** on Windows 11. `vmrun` cannot report *paused* or confirm a snapshot restore |
+| VMware Player / Fusion | `vmrun` | Adapter variants; not independently validated or covered by the support guarantee |
 | libvirt / QEMU | `virsh` | Experimental; partly verified on Linux, live validation not run |
 | Hyper-V | PowerShell | Experimental; partly verified on Windows 11 Pro, live validation not run |
 | Proxmox VE | REST API (token) | Experimental; not verified against a real server |
 
 ## Install
 
-Requires Python 3.12+. For the supported v0.1.1 experience (same scope as v0.1.0), use VirtualBox or VMware Workstation/Player.
+Requires Python 3.12+. For the supported v0.2.0 experience, use VirtualBox or VMware Workstation.
 
 ```bash
 pip install vmloom

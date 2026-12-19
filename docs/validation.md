@@ -4,7 +4,7 @@
 
 Unit tests cannot confirm how a hypervisor behaves on your machine. `validate` runs read-only checks against configured providers and saves an anonymized report. The optional `--live` mode also creates a small temporary VM and exercises vmloom's operations against it.
 
-The supported scope in **v0.1.1** remains **VirtualBox and VMware Workstation/Player**, carried forward from v0.1.0. Real-machine validation was performed for v0.1.0 with VirtualBox and VMware Workstation; VMware Player was not validated separately. Other providers remain experimental and do not expand the v0.1.1 support guarantee.
+The supported scope in **v0.2.0** is **VirtualBox and VMware Workstation**. VMware Player and Fusion are available adapter variants but have not been independently validated and are not covered by the support guarantee. Other providers remain experimental and do not expand the v0.2.0 support guarantee.
 
 ## Read-only checks
 

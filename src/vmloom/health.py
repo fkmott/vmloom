@@ -157,7 +157,7 @@ async def run_health(svc, vm: str | None, prov_name: str | None, provs: dict, re
     cfg = svc.cfg
     journal = Journal(svc.journal_path)
     old = journal.load()
-    now = time.time()
+    now = round(time.time(), 3)
     results, errors, listed_ok = [], [], set()
     current: dict[str, dict] = {}
     seen_keys: set[str] = set()
