@@ -2,6 +2,26 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/). Versions follow [Semantic Versioning](https://semver.org/) once 1.0 is reached; before that, minor versions may change the interface.
 
+## [0.2.0] — 2026-12-18
+
+Supervised VM lab workflow, validated on real machines.
+
+### Added
+- Typed, allow-listed operations inside Linux guests over SSH: service status, start, stop, restart and enable; package installation with a preview first.
+- Guest probes for client-VM checks limited to lab addresses unless explicitly configured.
+- Multi-VM change plans, including guest operations, applied only after a human approves the plan identifier outside the AI.
+
+### Fixed
+- Health checks and the audit log now round timestamps consistently, so actions in the same millisecond cannot be missed.
+
+### Validated on real machines
+- Windows 11 with VirtualBox and VMware Workstation, and Debian 13 guests: 336 automated tests passed (5 skipped); `validate --live` passed 31 checks on VirtualBox and 27 on VMware; a two-VM Debian lab passed 24/24 checks on each hypervisor, including an approved multi-VM plan.
+
+### Known limits
+- VMware cannot read back state after pause, resume and snapshot restore; vmloom reports those operations as `completed_unverified` rather than claiming success.
+- The aborted state on VirtualBox was not demonstrated in this validation run.
+- Only VirtualBox and VMware Workstation are supported; libvirt, Hyper-V and Proxmox remain experimental. Linux guests only.
+
 ## [0.1.1] — 2026-12-13
 
 Documentation and metadata: pip/uvx installation, MCP registry metadata, continuous integration. No functional changes.

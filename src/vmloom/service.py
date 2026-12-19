@@ -1,7 +1,7 @@
 """Single business-logic layer for safeguards, audit, dry runs, and mutation limits.
 Both MCP (including Code Mode) and the CLI use this layer and share the same rules."""
 from __future__ import annotations
-import asyncio, contextvars, re, time, uuid
+import asyncio, contextvars, hashlib, re, time, uuid
 from pathlib import Path
 from collections import deque
 from typing import Any, Awaitable, Callable
@@ -10,10 +10,12 @@ from . import plans as P
 from .audit import Audit
 from .config import Config
 from .diagnostics import find_issues, hint_line
-from .guest import SshChannel, SshTarget, ensure_key, prepare_instructions, usable_ipv4
+from .guest import (SshChannel, SshTarget, ensure_key, normalize_package_name, normalize_service_name,
+                    prepare_instructions, usable_ipv4)
 from .errors import AmbiguousError, ExecError, HintedExecError, NotFoundError, NotSupportedError, PolicyError, StateError, VmloomError
 from .executor import Executor, PlanExecutor, SubprocessExecutor
 from .policy import Policy
+from .plan_locks import FileLock
 from .providers import PROVIDERS
 from . import snapshots as SN
 
@@ -51,6 +53,7 @@ class Service:
         self.jobs: dict[str, dict] = {}
         self._tasks: dict[str, asyncio.Task] = {}
         self._locks: dict[str, str] = {}
+        self._plan_file_locks: dict[str, list[FileLock]] = {}
         self.journal_path = (cfg.audit_log.parent / "inventory.json") if cfg.audit_log else None
 
     # ---- providers ---------------------------------------------------------
@@ -233,16 +236,109 @@ class Service:
         return await self._call("guest_ip", "read", fn, ref=vm, provider=provider)
 
     async def _target(self, p, name: str, host: str | None, user: str | None, port: int | None) -> SshTarget:
-        from fnmatch import fnmatch
-        g = self.cfg.guest_cfg()
-        over = next((v for pat, v in (g.get("vms") or {}).items() if fnmatch(name, pat)), {}) or {}
+        over = self._guest_vm_config(name)
         h = host or over.get("host")
         if not h:
             ips = await self._ips(p, name)
             if not ips:
                 raise VmloomError("guest_no_ip", vm=name)
             h = ips[0]
-        return SshTarget(h, user or over.get("user") or g["user"], int(port or over.get("port") or g["port"]))
+        guest = self.cfg.guest_cfg()
+        selected_port = port if port is not None else over.get("port", guest["port"])
+        if isinstance(selected_port, bool):
+            port_value = selected_port
+        else:
+            try:
+                port_value = int(selected_port)
+            except (TypeError, ValueError):
+                raise VmloomError("guest_bad_target", what="port", value=str(selected_port))
+        return SshTarget(h, user or over.get("user") or guest["user"], port_value)
+
+    def _guest_vm_config(self, name: str) -> dict:
+        from fnmatch import fnmatch
+        g = self.cfg.guest_cfg()
+        configs = g.get("vms") or {}
+        if not isinstance(configs, dict):
+            raise VmloomError("guest_service_config", vm=name, detail="guest.vms must be a mapping")
+        for pattern, config in configs.items():
+            if fnmatch(name, pattern):
+                if not isinstance(config, dict):
+                    raise VmloomError("guest_service_config", vm=name, detail=f"guest.vms.{pattern} must be a mapping")
+                return config
+        return {}
+
+    def _guest_service_allowlist(self, name: str) -> list[str]:
+        raw = self._guest_vm_config(name).get("services", [])
+        if not isinstance(raw, list) or len(raw) > 20:
+            raise VmloomError("guest_service_config", vm=name,
+                              detail="guest.vms.<pattern>.services must be a list of at most 20 services")
+        try:
+            services = [normalize_service_name(service) for service in raw]
+        except VmloomError as e:
+            raise VmloomError("guest_service_config", vm=name, detail=str(e)) from e
+        if len(set(services)) != len(services):
+            raise VmloomError("guest_service_config", vm=name, detail="guest service names must be unique")
+        return services
+
+    def _guest_package_allowlist(self, name: str) -> list[str]:
+        raw = self._guest_vm_config(name).get("packages", [])
+        if not isinstance(raw, list) or len(raw) > 20:
+            raise VmloomError("guest_service_config", vm=name,
+                              detail="guest.vms.<pattern>.packages must be a list of at most 20 packages")
+        try:
+            packages = [normalize_package_name(package) for package in raw]
+        except VmloomError as e:
+            raise VmloomError("guest_service_config", vm=name, detail=str(e)) from e
+        if len(set(packages)) != len(packages):
+            raise VmloomError("guest_service_config", vm=name, detail="guest package names must be unique")
+        return packages
+
+    def _require_guest_service(self, name: str, service: str) -> str:
+        unit = normalize_service_name(service)
+        if unit not in self._guest_service_allowlist(name):
+            raise VmloomError("guest_service_not_allowed", service=unit, vm=name)
+        return unit
+
+    def _require_guest_package(self, name: str, package: str) -> str:
+        normalized = normalize_package_name(package)
+        if normalized not in self._guest_package_allowlist(name):
+            raise VmloomError("guest_package_not_allowed", package=normalized, vm=name)
+        return normalized
+
+    def _bind_plan_guest_changes(self, steps: list[dict], targets: list[dict]) -> None:
+        by_ref = {target["ref"]: target for target in targets}
+        for step in steps:
+            if step["op"] in {"guest_service_start", "guest_service_stop", "guest_service_restart",
+                              "guest_service_enable", "guest_service_disable"}:
+                field, require = "service", self._require_guest_service
+            elif step["op"] == "guest_package_install":
+                field, require = "package", self._require_guest_package
+            else:
+                continue
+            ref = step.get("vm") or targets[0]["ref"]
+            step[field] = require(by_ref[ref]["vm"], step[field])
+
+    async def _preview_plan_packages(self, provs: dict, steps: list[dict], targets: list[dict]) -> None:
+        by_ref = {target["ref"]: target for target in targets}
+        for step in steps:
+            if step["op"] != "guest_package_install":
+                continue
+            ref = step.get("vm") or targets[0]["ref"]
+            target = by_ref[ref]
+            provider = provs.get(target["provider"])
+            info = await provider.info(target["vm"])
+            if info.state != "running":
+                raise StateError("state_required", vm=target["vm"], required="running",
+                                 action="preview package install", state=info.state or "unknown")
+            ssh_target = await self._target(provider, target["vm"], None, None, None)
+            channel = self._ssh()
+            status = await channel.package_status(ssh_target, step["package"])
+            if status["installed"]:
+                raise VmloomError("guest_package_already_installed", package=step["package"], vm=target["vm"])
+            preview = await channel.package_preview(ssh_target, step["package"])
+            if not preview["operations"]:
+                raise VmloomError("guest_package_preview_empty", package=step["package"], vm=target["vm"])
+            step["preview"] = preview
 
     async def guest_inspect(self, vm: str, host: str | None = None, user: str | None = None,
                             port: int | None = None, provider: str | None = None) -> dict:
@@ -256,6 +352,108 @@ class Service:
             return {"vm": name, "provider": p.name, "target": {"host": t.host, "user": t.user, "port": t.port},
                     "guest": data}
         return await self._call("guest_inspect", "read", fn, ref=vm, provider=provider)
+
+    async def guest_services(self, vm: str, host: str | None = None, user: str | None = None,
+                             port: int | None = None, provider: str | None = None) -> dict:
+        async def fn(provs, prov_name, name):
+            p = await self._pick(provs, prov_name, name)
+            info = await p.info(name)
+            if info.state != "running":
+                raise StateError("state_required", vm=name, required="running", action="inspect services",
+                                 state=info.state or "unknown")
+            t = await self._target(p, name, host, user, port)
+            result = await self._ssh().services(t)
+            return {"vm": name, "provider": p.name, **result}
+        return await self._call("guest_services", "read", fn, ref=vm, provider=provider)
+
+    async def guest_service_status(self, vm: str, service: str, host: str | None = None, user: str | None = None,
+                                   port: int | None = None, provider: str | None = None) -> dict:
+        async def fn(provs, prov_name, name):
+            unit = self._require_guest_service(name, service)
+            p = await self._pick(provs, prov_name, name)
+            info = await p.info(name)
+            if info.state != "running":
+                raise StateError("state_required", vm=name, required="running", action="inspect service",
+                                 state=info.state or "unknown")
+            t = await self._target(p, name, host, user, port)
+            return {"vm": name, "provider": p.name, "service": await self._ssh().service_status(t, unit)}
+        return await self._call("guest_service_status", "read", fn, ref=vm, provider=provider)
+
+    async def guest_service_control(self, vm: str, service: str, action: str,
+                                    provider: str | None = None) -> dict:
+        if action not in {"start", "stop", "restart", "enable", "disable"}:
+            raise VmloomError("guest_bad_target", what="service action", value=action)
+        level = "full" if action in {"enable", "disable"} else "exec"
+
+        async def fn(provs, prov_name, name):
+            unit = self._require_guest_service(name, service)
+            p = await self._pick(provs, prov_name, name)
+            info = await p.info(name)
+            if info.state != "running":
+                raise StateError("state_required", vm=name, required="running", action=f"{action} service",
+                                 state=info.state or "unknown")
+            t = await self._target(p, name, None, None, None)
+            channel = self._ssh()
+            before = await channel.service_status(t, unit)
+            await channel.control_service(t, unit, action)
+            after = await channel.service_status(t, unit)
+            field, expected = (("enabled_state", "disabled") if action == "disable" else
+                               ("enabled_state", "enabled") if action == "enable" else
+                               ("active_state", "inactive") if action == "stop" else
+                               ("active_state", "active"))
+            if after[field] != expected:
+                raise VmloomError("guest_service_unverified", service=unit, expected=expected,
+                                  observed=after[field])
+            return {"status": "verified", "operation": f"service_{action}", "vm": name, "provider": p.name,
+                    "service": unit, "before": before, "after": after,
+                    "verification": {"checked": True, "field": field, "expected": expected,
+                                     "observed": after[field]}}
+        return await self._call(f"guest_service_{action}", level, fn, ref=vm, provider=provider)
+
+    async def guest_package_preview(self, vm: str, package: str, host: str | None = None,
+                                    user: str | None = None, port: int | None = None,
+                                    provider: str | None = None) -> dict:
+        async def fn(provs, prov_name, name):
+            pkg = self._require_guest_package(name, package)
+            p = await self._pick(provs, prov_name, name)
+            info = await p.info(name)
+            if info.state != "running":
+                raise StateError("state_required", vm=name, required="running", action="preview package install",
+                                 state=info.state or "unknown")
+            t = await self._target(p, name, host, user, port)
+            channel = self._ssh()
+            status = await channel.package_status(t, pkg)
+            if status["installed"]:
+                return {"vm": name, "provider": p.name, "status": status, "preview": {"operations": []}}
+            return {"vm": name, "provider": p.name, "status": status,
+                    "preview": await channel.package_preview(t, pkg)}
+        return await self._call("guest_package_preview", "read", fn, ref=vm, provider=provider)
+
+    async def guest_package_install(self, vm: str, package: str, approved_preview: dict,
+                                    provider: str | None = None) -> dict:
+        async def fn(provs, prov_name, name):
+            pkg = self._require_guest_package(name, package)
+            p = await self._pick(provs, prov_name, name)
+            info = await p.info(name)
+            if info.state != "running":
+                raise StateError("state_required", vm=name, required="running", action="install package",
+                                 state=info.state or "unknown")
+            t = await self._target(p, name, None, None, None)
+            channel = self._ssh()
+            before = await channel.package_status(t, pkg)
+            if before["installed"]:
+                raise VmloomError("guest_package_already_installed", package=pkg, vm=name)
+            current_preview = await channel.package_preview(t, pkg)
+            if current_preview != approved_preview:
+                raise VmloomError("guest_package_preview_changed", package=pkg, vm=name)
+            await channel.install_package(t, pkg)
+            after = await channel.package_status(t, pkg)
+            if not after["installed"]:
+                raise VmloomError("guest_package_unverified", package=pkg, vm=name, observed=after["version"] or "not installed")
+            return {"status": "verified", "operation": "package_install", "vm": name, "provider": p.name,
+                    "package": pkg, "before": before, "after": after, "preview": current_preview,
+                    "verification": {"checked": True, "expected": "installed", "observed": after}}
+        return await self._call("guest_package_install", "full", fn, ref=vm, provider=provider)
 
     async def guest_probe(self, vm: str, kind: str, target: str, port: int | None = None, host: str | None = None,
                           provider: str | None = None) -> dict:
@@ -281,7 +479,9 @@ class Service:
                 ips = await self._ips(p, name)
             except VmloomError:
                 pass
-            res = prepare_instructions(name, pub, user or self.cfg.guest_cfg()["user"], lang)
+            services = self._guest_service_allowlist(name)
+            packages = self._guest_package_allowlist(name)
+            res = prepare_instructions(name, pub, user or self.cfg.guest_cfg()["user"], lang, services, packages)
             res.update({"provider": p.name, "key_created": created, "detected_ips": ips})
             return res
         return await self._call("guest_prepare", "read", fn, ref=vm, mutation=False)
@@ -290,21 +490,91 @@ class Service:
     def _store(self) -> P.Store:
         return P.Store(self.cfg.data_dir)
 
-    async def plan_create(self, vm: str, title: str, steps: list, ttl_s: int = 3600, on_failure: str = "stop",
+    def _acquire_plan_locks(self, refs: list[str], job_id: str) -> None:
+        if self.cfg.data_dir is None:
+            raise VmloomError("plan_no_dir")
+        acquired = []
+        try:
+            for ref in sorted(refs):
+                digest = hashlib.sha256(ref.encode("utf-8")).hexdigest()
+                lock = FileLock(self.cfg.data_dir / "plan-locks" / f"{digest}.lock")
+                try:
+                    lock.acquire()
+                except BlockingIOError as e:
+                    raise VmloomError("job_conflict", vm=ref, job="another vmloom process") from e
+                acquired.append(lock)
+        except Exception:
+            for lock in reversed(acquired):
+                lock.release()
+            raise
+        self._plan_file_locks[job_id] = acquired
+
+    def _release_plan_locks(self, job_id: str, refs: list[str]) -> None:
+        for ref in refs:
+            if self._locks.get(ref) == job_id:
+                self._locks.pop(ref, None)
+        for lock in reversed(self._plan_file_locks.pop(job_id, [])):
+            lock.release()
+
+    @staticmethod
+    def _plan_targets(plan: dict) -> list[dict]:
+        return plan.get("targets") or [
+            {"vm": plan["vm"], "provider": plan["provider"], "ref": f'{plan["provider"]}:{plan["vm"]}'}
+        ]
+
+    async def plan_create(self, vm: str | list[str], title: str, steps: list, ttl_s: int = 3600, on_failure: str = "stop",
                           provider: str | None = None) -> dict:
-        async def fn(provs, prov_name, name):
-            p = await self._pick(provs, prov_name, name)
-            plan = P.new_plan(name, p.name, title, P.validate_steps(steps), ttl_s, on_failure)
+        multi = isinstance(vm, list)
+        selectors = [selector.strip() if isinstance(selector, str) else selector
+                     for selector in (vm if multi else [vm])]
+        invalid_targets = ((multi and not 2 <= len(selectors) <= P.MAX_TARGETS) or any(
+            not isinstance(selector, str) or not selector for selector in selectors))
+
+        async def fn(provs, *_):
+            if invalid_targets:
+                raise VmloomError("plan_invalid", detail=f"vm must be a name or a list of 2 to {P.MAX_TARGETS} VM names")
+            targets = []
+            for index, selector in enumerate(selectors):
+                target_provider, target_name = self._split(selector, provider)
+                if index:
+                    try:
+                        self.policy.check("plan_create", "read", target_name)
+                    except PolicyError as e:
+                        self._event(tool="plan_create", vm=target_name, provider=target_provider,
+                                    level="read", allowed=False, reason=str(e))
+                        raise
+                    self._event(tool="plan_create_target", vm=target_name, provider=target_provider,
+                                level="read", allowed=True)
+                selected = await self._pick(provs, target_provider, target_name)
+                target = {"vm": target_name, "provider": selected.name, "ref": f"{selected.name}:{target_name}"}
+                if any(existing["ref"] == target["ref"] for existing in targets):
+                    raise VmloomError("plan_invalid", detail=f"duplicate VM target '{target['ref']}'")
+                targets.append(target)
+            normalized = P.bind_step_targets(P.validate_steps(steps), targets, multi)
+            self._bind_plan_guest_changes(normalized, targets)
+            await self._preview_plan_packages(provs, normalized, targets)
+            primary = targets[0]
+            plan = P.new_plan(primary["vm"], primary["provider"], title, normalized, ttl_s, on_failure,
+                              targets if multi else None)
             self._store().save_plan(plan)
-            return {"plan_id": plan["id"], "status": "pending", "vm": name, "provider": p.name, "steps": plan["steps"],
+            result = {"plan_id": plan["id"], "status": "pending", "vm": primary["vm"], "provider": primary["provider"],
+                    "steps": plan["steps"],
                     "approved": False, "expires_after_approval_s": ttl_s,
                     "next": f'A human must approve it in a terminal: vmloom plan approve {plan["id"]}   (then plan_apply)'}
-        return await self._call("plan_create", "read", fn, ref=vm, provider=provider, mutation=False)
+            if multi:
+                result["targets"] = targets
+            return result
+        first_selector = selectors[0] if selectors else None
+        ref = first_selector if isinstance(first_selector, str) and first_selector else None
+        return await self._call("plan_create", "read", fn, ref=ref, provider=provider, mutation=False)
 
     def plan_show(self, plan_id: str) -> dict:
         plan = self._store().load_plan(plan_id)
-        return {k: plan.get(k) for k in ("id", "title", "vm", "provider", "status", "steps", "on_failure", "ttl_s", "runs")} | \
-               {"approved": bool(plan.get("approved")), "hash": plan["hash"]}
+        result = {k: plan.get(k) for k in ("id", "title", "vm", "provider", "status", "steps", "on_failure", "ttl_s", "runs")} | \
+                 {"approved": bool(plan.get("approved")), "hash": plan["hash"]}
+        if plan.get("targets"):
+            result["targets"] = plan["targets"]
+        return result
 
     def plan_list(self) -> dict:
         return {"plans": self._store().list_plans()}
@@ -312,26 +582,64 @@ class Service:
     async def plan_apply(self, plan_id: str, background: bool = False) -> dict:
         store = self._store()
         plan = store.load_plan(plan_id)
-        ref = f'{plan["provider"]}:{plan["vm"]}'
+        ref = self._plan_targets(plan)[0]["ref"]
 
-        async def fn(provs, prov_name, name):
-            P.applicable(store.load_plan(plan_id))                      # Approved, unchanged, not expired, and not yet applied.
-            key = ref
-            if key in self._locks:
-                raise VmloomError("job_conflict", vm=name, job=self._locks[key])
-            job = {"id": "j-" + uuid.uuid4().hex[:12], "plan": plan["id"], "vm": plan["vm"], "provider": plan["provider"],
-                   "status": "running", "current": 0, "total": len(plan["steps"]), "steps": [], "started": time.time(),
+        async def fn(*_):
+            current = store.load_plan(plan_id)
+            P.applicable(current)                                       # Approved, unchanged, not expired, and not yet applied.
+            targets = self._plan_targets(current)
+            self._bind_plan_guest_changes(current["steps"], targets)
+            for target in targets:
+                try:
+                    self.policy.check("plan_apply", "exec", target["vm"])
+                except PolicyError as e:
+                    self._event(tool="plan_apply", vm=target["vm"], provider=target["provider"],
+                                level="exec", allowed=False, reason=str(e))
+                    raise
+                self._event(tool="plan_apply_target", vm=target["vm"], provider=target["provider"],
+                            level="exec", allowed=True)
+            targets_by_ref = {target["ref"]: target for target in targets}
+            for step in current["steps"]:
+                if step["op"] in {"guest_service_enable", "guest_service_disable", "guest_package_install"}:
+                    target = targets_by_ref[step.get("vm") or targets[0]["ref"]]
+                    try:
+                        self.policy.check("plan_apply", "full", target["vm"])
+                    except PolicyError as e:
+                        self._event(tool="plan_apply", vm=target["vm"], provider=target["provider"],
+                                    level="full", allowed=False, reason=str(e))
+                        raise
+                    self._event(tool="plan_apply_full_step", vm=target["vm"], provider=target["provider"],
+                                level="full", allowed=True)
+            lock_keys = [target["ref"] for target in targets]
+            for key in lock_keys:
+                if key in self._locks:
+                    raise VmloomError("job_conflict", vm=key, job=self._locks[key])
+            job = {"id": "j-" + uuid.uuid4().hex[:12], "plan": current["id"], "vm": current["vm"],
+                   "provider": current["provider"],
+                   "status": "running", "current": 0, "total": len(current["steps"]), "steps": [], "started": time.time(),
                    "ended": None, "cancel": False, "error": None}
-            self.jobs[job["id"]] = job
-            self._locks[key] = job["id"]
-            fresh = store.load_plan(plan_id)
-            fresh["status"] = "running"
-            store.save_plan(fresh)
-            store.save_job(job)
-            coro = self._run_plan(fresh, job, key)
+            if current.get("targets"):
+                job["targets"] = targets
+            self._acquire_plan_locks(lock_keys, job["id"])
+            try:
+                for key in lock_keys:
+                    self._locks[key] = job["id"]
+                self.jobs[job["id"]] = job
+                current["status"] = "running"
+                store.save_plan(current)
+                store.save_job(job)
+            except Exception:
+                self.jobs.pop(job["id"], None)
+                current["status"] = "pending"
+                try:
+                    store.save_plan(current)
+                finally:
+                    self._release_plan_locks(job["id"], lock_keys)
+                raise
+            coro = self._run_plan(current, job, lock_keys)
             if background:
                 self._tasks[job["id"]] = asyncio.create_task(coro)
-                return {"job_id": job["id"], "status": "running", "plan_id": plan["id"],
+                return {"job_id": job["id"], "status": "running", "plan_id": current["id"],
                         "next": "poll job_status(job_id); job_cancel(job_id) stops after the current step"}
             await coro
             return self._job_view(job)
@@ -339,7 +647,10 @@ class Service:
 
     @staticmethod
     def _job_view(job: dict) -> dict:
-        return {k: job[k] for k in ("id", "plan", "vm", "provider", "status", "current", "total", "steps", "error")}
+        result = {k: job[k] for k in ("id", "plan", "vm", "provider", "status", "current", "total", "steps", "error")}
+        if job.get("targets"):
+            result["targets"] = job["targets"]
+        return result
 
     def job_status(self, job_id: str) -> dict:
         job = self.jobs.get(job_id) or self._store().load_job(job_id)
@@ -353,30 +664,39 @@ class Service:
             job["cancel"] = True
         return {"id": job_id, "status": job["status"], "cancel_requested": job["cancel"]}
 
-    async def _run_plan(self, plan: dict, job: dict, lock_key: str) -> None:
+    async def _run_plan(self, plan: dict, job: dict, lock_keys: list[str]) -> None:
         store = self._store()
         token = _PLAN.set(plan["id"])
-        ref = f'{plan["provider"]}:{plan["vm"]}'
+        targets = self._plan_targets(plan)
+        by_ref = {target["ref"]: target for target in targets}
+        initial = {}
         try:
             provs = self._active(self.executor)
-            prov = provs.get(plan["provider"])
-            initial = await self._state(prov, plan["vm"]) if prov else None
+            for target in targets:
+                prov = provs.get(target["provider"])
+                initial[target["ref"]] = await self._state(prov, target["vm"]) if prov else None
             for i, step in enumerate(plan["steps"]):
                 if job["cancel"]:
                     job["status"] = "cancelled"
                     break
                 job["current"] = i
                 rec = {"i": i + 1, "op": step["op"], "status": "running"}
+                step_ref = step.get("vm") or targets[0]["ref"]
+                step_target = by_ref[step_ref]
+                if plan.get("targets") and step.get("vm"):
+                    rec["vm"] = step_ref
                 job["steps"].append(rec)
                 store.save_job({k: v for k, v in job.items()})
                 try:
-                    rec["detail"] = await self._exec_step(ref, plan["vm"], step, job)
+                    rec["detail"] = await self._exec_step(step_ref, step_target["vm"], step, job)
                     rec["status"] = "ok"
                 except Exception as e:                       # Stop after a failed step; NEVER continue.
                     rec["status"], rec["detail"] = "failed", str(e)[:300]
                     job["status"], job["error"] = "failed", f'step {i + 1} ({step["op"]}): {str(e)[:300]}'
                     if plan["on_failure"] == "restore_power":
-                        job["restore"] = await self._restore_power(ref, initial)
+                        restored = {target["ref"]: await self._restore_power(target["ref"], initial[target["ref"]])
+                                    for target in targets}
+                        job["restore"] = restored if plan.get("targets") else restored[targets[0]["ref"]]
                     break
             else:
                 job["status"] = "done"
@@ -385,14 +705,16 @@ class Service:
             job["ended"] = time.time()
             if job["status"] == "running":
                 job["status"] = "failed"
-            fresh = store.load_plan(plan["id"])
-            fresh["status"] = "applied" if job["status"] == "done" else job["status"]
-            fresh["runs"].append({"job": job["id"], "status": job["status"], "at": job["ended"]})
-            store.save_plan(fresh)
-            store.save_job(job)
-            self._locks.pop(lock_key, None)
-            self._tasks.pop(job["id"], None)
-            _PLAN.reset(token)
+            try:
+                fresh = store.load_plan(plan["id"])
+                fresh["status"] = "applied" if job["status"] == "done" else job["status"]
+                fresh["runs"].append({"job": job["id"], "status": job["status"], "at": job["ended"]})
+                store.save_plan(fresh)
+                store.save_job(job)
+            finally:
+                self._release_plan_locks(job["id"], lock_keys)
+                self._tasks.pop(job["id"], None)
+                _PLAN.reset(token)
 
     async def _restore_power(self, ref: str, initial: str | None) -> str:
         try:
@@ -428,6 +750,18 @@ class Service:
         if op == "guest_check":
             res = await self.guest_inspect(ref)
             return f'ssh ok, host {res["guest"].get("hostname")}'
+        if op in {"guest_service_start", "guest_service_stop", "guest_service_restart",
+                  "guest_service_enable", "guest_service_disable"}:
+            action = op.rsplit("_", 1)[1]
+            res = await self.guest_service_control(ref, step["service"], action)
+            if res["status"] != "verified":
+                raise VmloomError("plan_step_failed", detail=f'{op}: {res["status"]}')
+            return res["status"]
+        if op == "guest_package_install":
+            res = await self.guest_package_install(ref, step["package"], step["preview"])
+            if res["status"] != "verified":
+                raise VmloomError("plan_step_failed", detail=f'{op}: {res["status"]}')
+            return res["status"]
         shown = (await self.vm_info(ref))["vm"]["name"] if op in ("snapshot_restore", "snapshot_delete") else name
         calls = {"snapshot": lambda: self.snapshot_take(ref, step.get("name", "")), "start": lambda: self.vm_start(ref),
                  "snapshot_restore": lambda: self.snapshot_restore(ref, step.get("name", ""), confirm=shown),
@@ -445,8 +779,9 @@ class Service:
         for name, cls in PROVIDERS.items():
             opts = self.cfg.provider_cfg(name)
             prov = cls(self.executor, opts)
+            validated = cls.validated_for(opts) if hasattr(cls, "validated_for") else cls.validated
             out[name] = {"enabled": opts.get("enabled", "auto"), "available": prov.available(),
-                         "validated": cls.validated, "capabilities": sorted(cls.capabilities)}
+                         "validated": validated, "capabilities": sorted(cls.capabilities)}
         return {"providers": out}
 
     def policy_show(self) -> dict:

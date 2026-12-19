@@ -50,6 +50,19 @@ def test_parsers():
     assert len(parse_running("Total running VMs: 1\r\nC:\\VMs\\a\\a.vmx\r\n")) == 1
 
 
+def test_validation_status_is_specific_to_vmware_variant():
+    assert VMwareProvider.validated_for({"type": "ws"})
+    assert not VMwareProvider.validated_for({"type": "player"})
+    assert not VMwareProvider.validated_for({"type": "fusion"})
+
+
+def test_provider_capabilities_reports_configured_vmware_variant(world):
+    service = svc(world)
+    assert service.provider_capabilities()["providers"]["vmware"]["validated"] is True
+    service.cfg.providers["vmware"]["type"] = "player"
+    assert service.provider_capabilities()["providers"]["vmware"]["validated"] is False
+
+
 def test_list_states(world):
     states = {v["name"]: v["state"] for v in asyncio.run(svc(world).vm_list())["vms"]}
     assert states == {"web-1": "running", "db": "saved", "off": "poweroff"}

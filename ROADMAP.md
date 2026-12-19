@@ -13,22 +13,22 @@ vmloom is for anyone running VMs, not for one particular lab. Design rules:
 
 | Version | Content | State |
 |---|---|---|
-| **0.1.0** | First public pre-release (Apache-2.0): supported providers are VirtualBox and VMware; Code Mode, permissions and audit, verified results, health and error explanations, change plans, guest inspection over SSH, MCP client setup, and `validate --live`. Other provider adapters are experimental and outside the support guarantee. | release candidate |
-| 0.2 → 0.x | Promote libvirt/QEMU and Hyper-V after live validation; verify guest IP with tools/agents; verify Proxmox against a real server; `doctor --json`; Windows Server | planned |
+| **0.1.1** | Documentation, registry metadata and CI update. No functional changes; the v0.1.0 provider support scope is unchanged. | released |
+| **0.2.0** | Supervised VM lab workflow: typed guest operations over SSH, guest probes and human-approved multi-VM plans; validated on VirtualBox and VMware Workstation with Debian 13 guests. | released |
 | **1.0** | Stability promise: frozen MCP tool names, `--json` formats and exit codes; VirtualBox, VMware and libvirt verified as complete and usable by `validate --live` | planned |
 
-0.1.0 does **not** promise a frozen contract: names or formats may still change before 1.0.
+The 0.x series does **not** promise a frozen contract: names or formats may still change before 1.0.
 
-## Supported and verified in 0.1.0
+## Supported and verified
 
 | Hypervisor | `validate --live` |
 |---|---|
-| VirtualBox (Windows 11) | Full lifecycle and safety refusals; *aborted* state |
-| VMware Workstation (Windows 11) | Full lifecycle and safety refusals |
+| VirtualBox (Windows 11) | v0.2.0: 31 checks passed; 0 failed |
+| VMware Workstation (Windows 11) | v0.2.0: 27 checks passed; 0 failed |
 
-## Experimental adapters (not supported in 0.1.0)
+## Experimental adapters
 
-These adapters are present in the codebase but have no v0.1.0 compatibility guarantee.
+These adapters are present in the codebase but are not covered by the current support guarantee.
 
 | Hypervisor | Observed validation |
 |---|---|
@@ -38,12 +38,12 @@ These adapters are present in the codebase but have no v0.1.0 compatibility guar
 
 ## Remaining gaps
 
-- `validate --live` on libvirt and Hyper-V.
+- `validate --live` on libvirt/QEMU, Hyper-V and Proxmox VE.
 - Guest IP of a running VM with guest additions / VMware Tools.
 - The *aborted* state on VMware (cannot be induced safely).
-- Proxmox VE against a real server; Windows Server.
+- Windows Server guest management and real-host validation for experimental providers.
 - The MCP client entries for Gemini CLI and Codex inside the applications themselves.
 
 ## Later
 
-ESXi/vSphere, XCP-ng, UTM/Parallels, WSL2, Multipass, Vagrant/Ansible connectors, a community module registry, a local web dashboard, authenticated remote transport, multi-host support, and agent evaluation suites. Modifying the inside of a VM is deliberately out of scope.
+ESXi/vSphere, XCP-ng, UTM/Parallels, WSL2, Multipass, Vagrant/Ansible connectors, a community module registry, a local web dashboard, authenticated remote transport, multi-host support, and agent evaluation suites. Arbitrary shell execution inside a guest remains out of scope; guest changes must use typed, allow-listed operations with explicit authorization and verification.

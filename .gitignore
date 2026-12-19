@@ -21,5 +21,8 @@ build/
 dist/
 *.whl
 *.tar.gz
-/docs/maintainers/
+# Local validation kit: kept outside the repository publication scope.
+/tools/
+/maintainers/
 /release-notes-v0.1.0.md
+vmloom-site-index.html
