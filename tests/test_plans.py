@@ -1,4 +1,5 @@
-import asyncio, json, time
+import asyncio, json, os, subprocess, sys, time
+from pathlib import Path
 import pytest
 from fastmcp import Client
 
@@ -7,6 +8,7 @@ from test_validate import StatefulVBox
 from vmloom import plans as P
 from vmloom.errors import PolicyError, VmloomError
 from vmloom.server import create_server
+from vmloom.plan_locks import FileLock
 
 SAFE = [{"op": "snapshot", "name": "avant-test"}, {"op": "start"}, {"op": "wait_state", "state": "running", "timeout_s": 5},
         {"op": "shutdown"}, {"op": "wait_state", "state": "poweroff", "timeout_s": 5}]
@@ -28,7 +30,8 @@ def run(c):
 
 
 def create_and_approve(s, steps=SAFE, **kw):
-    pid = run(s.plan_create("ubuntu-a", "maintenance", steps, **kw))["plan_id"]
+    vm = kw.pop("vm", "ubuntu-a")
+    pid = run(s.plan_create(vm, "maintenance", steps, **kw))["plan_id"]
     P.approve(s._store(), pid)
     return pid
 
@@ -90,6 +93,139 @@ def test_tampering_after_approval_is_detected(tmp_path):
     with pytest.raises(VmloomError) as e:
         run(s.plan_apply(pid))
     assert "changed after its approval" in str(e.value) and s.executor.mutating == []
+
+
+def test_multi_vm_plan_executes_ordered_steps_with_bound_targets(tmp_path):
+    s = svc(tmp_path, StatefulVBox())
+    result = run(s.plan_create(
+        ["ubuntu-a", "debian-a"], "start and pause",
+        [{"op": "start", "vm": "ubuntu-a"},
+         {"op": "wait_state", "state": "running", "timeout_s": 5, "vm": "ubuntu-a"},
+         {"op": "pause", "vm": "debian-a"},
+         {"op": "verify_state", "state": "paused", "vm": "debian-a"}],
+    ))
+    pid = result["plan_id"]
+    assert [target["ref"] for target in result["targets"]] == ["virtualbox:ubuntu-a", "virtualbox:debian-a"]
+    assert result["steps"][0]["vm"] == "virtualbox:ubuntu-a"
+    P.approve(s._store(), pid)
+
+    job = run(s.plan_apply(pid))
+
+    assert job["status"] == "done"
+    assert [step["vm"] for step in job["steps"]] == [
+        "virtualbox:ubuntu-a", "virtualbox:ubuntu-a", "virtualbox:debian-a", "virtualbox:debian-a"
+    ]
+    assert s.executor.vms["ubuntu-a"][0] == "running"
+    assert s.executor.vms["debian-a"][0] == "paused"
+    assert [target["ref"] for target in s.plan_show(pid)["targets"]] == [
+        "virtualbox:ubuntu-a", "virtualbox:debian-a"
+    ]
+
+
+def test_multi_vm_plan_refuses_missing_or_unlisted_step_targets(tmp_path):
+    s = svc(tmp_path)
+    with pytest.raises(VmloomError, match="required in a multi-VM plan"):
+        run(s.plan_create(["ubuntu-a", "debian-a"], "missing target", [{"op": "start"}]))
+    with pytest.raises(VmloomError, match="not listed in the plan"):
+        run(s.plan_create(["ubuntu-a", "debian-a"], "unknown target",
+                          [{"op": "start", "vm": "prod-db"}]))
+    with pytest.raises(VmloomError, match="duplicate VM target"):
+        run(s.plan_create(["ubuntu-a", "ubuntu-a"], "duplicate target",
+                          [{"op": "start", "vm": "ubuntu-a"}]))
+
+
+def test_multi_vm_target_selector_must_be_unambiguous():
+    targets = [
+        {"vm": "shared", "provider": "virtualbox", "ref": "virtualbox:shared"},
+        {"vm": "shared", "provider": "vmware", "ref": "vmware:shared"},
+    ]
+    with pytest.raises(VmloomError, match="ambiguous"):
+        P.bind_step_targets(P.validate_steps([{"op": "start", "vm": "shared"}]), targets, True)
+    assert P.bind_step_targets(P.validate_steps([{"op": "start", "vm": "vmware:shared"}]),
+                               targets, True)[0]["vm"] == "vmware:shared"
+
+
+def test_multi_vm_failure_stops_before_later_targets_are_changed(tmp_path):
+    fake = StatefulVBox()
+    s = svc(tmp_path, fake)
+    pid = create_and_approve(s, [
+        {"op": "start", "vm": "ubuntu-a"},
+        {"op": "wait_state", "state": "paused", "timeout_s": 1, "vm": "debian-a"},
+        {"op": "poweroff", "force": True, "vm": "debian-a"},
+    ], vm=["ubuntu-a", "debian-a"])
+
+    job = run(s.plan_apply(pid))
+
+    assert job["status"] == "failed"
+    assert [step["status"] for step in job["steps"]] == ["ok", "failed"]
+    assert fake.vms["ubuntu-a"][0] == "running"
+    assert fake.vms["debian-a"][0] == "running"
+
+
+def test_multi_vm_apply_checks_policy_for_every_target_before_mutating(tmp_path):
+    fake = StatefulVBox()
+    broad = svc(tmp_path, fake)
+    pid = create_and_approve(broad, [{"op": "start", "vm": "ubuntu-a"},
+                                     {"op": "start", "vm": "debian-a"}], vm=["ubuntu-a", "debian-a"])
+    restricted = svc(tmp_path, fake, allow=["ubuntu-a"])
+
+    with pytest.raises(PolicyError):
+        run(restricted.plan_apply(pid))
+    assert fake.mutating == []
+
+
+def test_multi_vm_plan_locks_all_targets_while_background_job_runs(tmp_path):
+    s = svc(tmp_path, StatefulVBox())
+    release = asyncio.Event()
+
+    async def hold_until_released(_):
+        await release.wait()
+        await asyncio.sleep(1.1)
+
+    s._sleep = hold_until_released
+    first = create_and_approve(s, [{"op": "start", "vm": "ubuntu-a"}, {"op": "sleep", "seconds": 1}],
+                               vm=["ubuntu-a", "debian-a"])
+    second = create_and_approve(s, [{"op": "start"}], vm="debian-a")
+
+    async def run_jobs():
+        started = await s.plan_apply(first, background=True)
+        await asyncio.sleep(0)
+        with pytest.raises(VmloomError, match="already running"):
+            await s.plan_apply(second, background=True)
+        release.set()
+        while s.job_status(started["job_id"])["status"] == "running":
+            await asyncio.sleep(0.01)
+        return s.job_status(started["job_id"])
+
+    assert run(run_jobs())["status"] == "done"
+
+
+def test_vm_plan_lock_blocks_a_separate_process(tmp_path):
+    lock = FileLock(tmp_path / "plan-locks" / "vm.lock")
+    lock.acquire()
+    code = """
+import sys
+from pathlib import Path
+from vmloom.plan_locks import FileLock
+lock = FileLock(Path(sys.argv[1]))
+try:
+    lock.acquire()
+except BlockingIOError:
+    print("blocked")
+else:
+    lock.release()
+    print("acquired")
+"""
+    env = os.environ.copy()
+    source = str(Path(__file__).resolve().parents[1] / "src")
+    env["PYTHONPATH"] = source + os.pathsep + env.get("PYTHONPATH", "")
+    try:
+        result = subprocess.run([sys.executable, "-c", code, str(lock.path)], capture_output=True,
+                                text=True, timeout=10, env=env)
+    finally:
+        lock.release()
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "blocked"
 
 
 def test_approval_expires(tmp_path):
@@ -195,8 +331,9 @@ def test_ai_in_code_mode_can_prepare_but_never_approve_or_apply_unapproved(tmp_p
     s = svc(tmp_path)
     s.cfg.sandbox = "builtin"
     code = '''
-r = await call_tool("plan_create", {"vm": "ubuntu-a", "title": "t", "steps": [{"op": "start"}]})
-out = {"id": r["plan_id"], "approved": r["approved"]}
+r = await call_tool("plan_create", {"vm": ["ubuntu-a", "debian-a"], "title": "t",
+    "steps": [{"op": "start", "vm": "ubuntu-a"}, {"op": "start", "vm": "debian-a"}]})
+out = {"id": r["plan_id"], "approved": r["approved"], "targets": r["targets"]}
 try:
     await call_tool("plan_apply", {"plan_id": r["plan_id"]})
     out["applied"] = True
@@ -210,6 +347,7 @@ out
             r = await c.call_tool("execute", {"code": code})
             return r.data if r.data is not None else json.loads(r.content[0].text)
     res = run(go())
-    assert res["approved"] is False and res["applied"] is False and s.executor.mutating == []
+    assert res["approved"] is False and res["applied"] is False and len(res["targets"]) == 2
+    assert s.executor.mutating == []
     import vmloom.server as srv, inspect
     assert "plan_approve" not in inspect.getsource(srv)                                     # No approval tool exists.

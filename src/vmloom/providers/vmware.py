@@ -1,6 +1,8 @@
 """VMware provider (`vmrun`): Workstation, Player, Fusion.
 
-Based on the `vmrun` documentation; NOT VALIDATED on real hardware (`validated = False`).
+Based on the `vmrun` documentation. Workstation was validated on a real Windows 11 host for v0.1.0;
+Player and Fusion were not validated separately. `validated = False` is intentionally conservative
+because this adapter supports multiple VMware variants.
 Known limitations:
 - `vmrun list` shows only running VMs; others are discovered by searching for .vmx files in configurable `vm_dirs`.
 - Paused state cannot be detected; saved state is inferred from the presence of a .vmss file.
@@ -105,6 +107,10 @@ class VMwareProvider:
         dirs = o.get("vm_dirs") or default_vm_dirs()
         self.vm_dirs = [Path(d).expanduser() for d in dirs]
         self._cache: tuple[float, dict, set] | None = None      # Cache the catalog to avoid rerunning vmrun list on every read.
+
+    @classmethod
+    def validated_for(cls, options: dict) -> bool:
+        return options.get("type", "ws") == "ws"
 
     # ---- infrastructure -------------------------------------------------
     def available(self) -> bool:

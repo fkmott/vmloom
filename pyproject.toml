@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "vmloom"
-version = "0.1.1"
-description = "MCP server for controlled VM operations with Code Mode; VirtualBox and VMware supported, other adapters experimental."
+version = "0.2.0"
+description = "MCP server for controlled VM operations with Code Mode; VirtualBox and VMware Workstation supported, other adapters experimental."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"

@@ -1,6 +1,6 @@
 # vmloom
 
-Un seul serveur MCP pour VirtualBox et VMware (pris en charge en v0.1.1), avec des adaptateurs expérimentaux pour libvirt/QEMU, Hyper-V et Proxmox ; l'IA ne voit que trois méta-outils au lieu de 26 outils distincts, avec un plafond de permissions que seul un humain peut relever et des résultats marqués `verified`, `completed_unverified` ou `planned`.
+Un seul serveur MCP pour VirtualBox et VMware Workstation (pris en charge en v0.2.0), avec des adaptateurs expérimentaux pour VMware Player/Fusion, libvirt/QEMU, Hyper-V et Proxmox ; l'IA ne voit que trois méta-outils au lieu de 26 outils distincts, avec un plafond de permissions que seul un humain peut relever et des résultats marqués `verified`, `completed_unverified` ou `planned`.
 
 <!-- mcp-name: io.github.fkmott/vmloom -->
 
@@ -12,7 +12,7 @@ uvx vmloom
 
 [Site web](https://fkmott.github.io/vmloom/) · [English](README.md) · [Documentation](docs/fr/demarrage.md) · [Sécurité](SECURITY.md) · [Journal des changements](CHANGELOG.md)
 
-**Périmètre pris en charge en v0.1.1 (inchangé depuis la v0.1.0) : VirtualBox et VMware Workstation/Player.** Les essais sur machine réelle ont été effectués pour la v0.1.0 avec VirtualBox et VMware Workstation ; VMware Player n'a pas été validé séparément. Les adaptateurs libvirt/QEMU, Hyper-V et Proxmox VE sont expérimentaux et ne sont pas couverts par la garantie de prise en charge ou de compatibilité de la v0.1.1.
+**Périmètre pris en charge en v0.2.0 : VirtualBox et VMware Workstation.** VMware Player et Fusion sont disponibles comme variantes d'adaptateur, mais n'ont pas été validés séparément et ne sont pas couverts par la garantie de prise en charge. Les adaptateurs libvirt/QEMU, Hyper-V et Proxmox VE sont expérimentaux et ne sont pas couverts par la garantie de prise en charge ou de compatibilité de la v0.2.0.
 
 [![CI](https://github.com/fkmott/vmloom/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fkmott/vmloom/actions/workflows/ci.yml)
 [![Version PyPI](https://img.shields.io/pypi/v/vmloom)](https://pypi.org/project/vmloom/)
@@ -29,21 +29,22 @@ uvx vmloom
 - **Bilingue.** La ligne de commande et les messages existent en français et en anglais. Les noms d'outils MCP restent en anglais : c'est le contrat stable avec l'IA.
 - **Vérifié sur de vraies machines.** `vmloom validate --live` contrôle vmloom sur de vrais hyperviseurs à l'aide d'une VM jetable et produit des rapports anonymisés.
 
-## Périmètre pris en charge en v0.1.1
+## Périmètre pris en charge en v0.2.0
 
-vmloom est une **première version** : l'interface peut encore évoluer avant la 1.0. La v0.1.1 conserve le périmètre pris en charge défini en v0.1.0 : seuls les deux premiers hyperviseurs ci-dessous sont pris en charge. Les adaptateurs expérimentaux sont indiqués en toute transparence, sans promesse de compatibilité en production.
+vmloom est une **première version** : l'interface peut encore évoluer avant la 1.0. La v0.2.0 prend en charge VirtualBox et VMware Workstation. Les adaptateurs expérimentaux sont indiqués en toute transparence, sans promesse de compatibilité en production.
 
-| Hyperviseur | Outil | Statut v0.1.1 |
+| Hyperviseur | Outil | Statut v0.2.0 |
 |---|---|---|
 | VirtualBox | `VBoxManage` | **Pris en charge et vérifié** sous Windows 11 : cycle de vie complet, y compris l'état *aborted* |
-| VMware Workstation / Player | `vmrun` | **Pris en charge** ; Workstation vérifié sous Windows 11, Player non validé séparément. Limites : `vmrun` ne détecte pas *en pause* et ne confirme pas une restauration de snapshot |
+| VMware Workstation | `vmrun` | **Pris en charge et vérifié** sous Windows 11. Limites : `vmrun` ne détecte pas *en pause* et ne confirme pas une restauration de snapshot |
+| VMware Player / Fusion | `vmrun` | Variantes d'adaptateur ; non validées séparément et non couvertes par la garantie |
 | libvirt / QEMU | `virsh` | Expérimental ; partiellement vérifié sous Linux, validation live non exécutée |
 | Hyper-V | PowerShell | Expérimental ; partiellement vérifié sous Windows 11 Pro, validation live non exécutée |
 | Proxmox VE | API REST (jeton) | Expérimental ; non vérifié sur un vrai serveur |
 
 ## Installation
 
-Python 3.12+ est requis. Pour l'expérience prise en charge en v0.1.1 (même périmètre qu'en v0.1.0), utilisez VirtualBox ou VMware Workstation/Player.
+Python 3.12+ est requis. Pour l'expérience prise en charge en v0.2.0, utilisez VirtualBox ou VMware Workstation.
 
 ```bash
 pip install vmloom

@@ -97,7 +97,7 @@ def pick_sandbox(cfg):
     return BuiltinSandboxProvider(), "builtin", reason
 
 INSTRUCTIONS = """\
-vmloom controls virtual machines across hypervisors (VirtualBox, VMware; QEMU/libvirt planned).
+vmloom controls virtual machines across hypervisors (VirtualBox and VMware supported; QEMU/libvirt, Hyper-V and Proxmox experimental).
 A VM is referenced by name or UUID, optionally prefixed with its provider ("vmware:web-1");
 use the prefix when the same name exists in several providers.
 Workflow: use `search` to find tools, `get_schema` for their parameters, then `execute`
@@ -108,6 +108,11 @@ If a call is denied, tell the human which level is needed instead of retrying.
 Mutating tools return a status: verified (state confirmed), completed_unverified (accepted, not confirmed:
 check again, never claim success), or planned (dry run). They accept dry_run=true to preview the exact commands,
 and are rate-limited (changes per minute). Prefer one script chaining several calls.
+For an approved multi-VM plan, pass vm as a list of 2-10 names and set vm on every VM-specific step
+to one of those names (provider:name when needed). Plans execute in order and stop at the first failure.
+Linux service changes and apt package installation are available only as typed, human-approved plan steps and only for entries
+explicitly allowlisted under guest.vms.<pattern>.services/packages. Start/stop/restart require exec; enable/disable and installs require full.
+Package plans seal an apt simulation into the approval and refuse to apply if it changes. An administrator must configure the guest's exact sudoers rule.
 """
 
 
@@ -141,9 +146,9 @@ def create_server(svc: Service) -> FastMCP:
         return svc.provider_capabilities()
 
     @mcp.tool(tags={"plan", "read"})
-    async def plan_create(vm: str, title: str, steps: list[dict[str, Any]], ttl_s: int = 3600,
+    async def plan_create(vm: str | list[str], title: str, steps: list[dict[str, Any]], ttl_s: int = 3600,
                           on_failure: str = "stop", provider: str | None = None) -> dict[str, Any]:
-        """Prepare a change plan (changes nothing). steps = list of typed steps: {"op":"snapshot","name":..} | start | shutdown | pause | resume | save_state | {"op":"poweroff","force":true} | {"op":"wait_state","state":"running|poweroff|paused|saved","timeout_s":120} | {"op":"verify_state","state":..} | guest_check | {"op":"sleep","seconds":n}. A step may add "allow_unverified": true. on_failure: stop | restore_power. A HUMAN must approve it (vmloom plan approve <id>) before plan_apply works; you cannot approve it yourself. Suggested safe pattern: snapshot first, then the change, then wait_state/verify_state."""
+        """Prepare a change plan (changes nothing). vm is one name, or a list of 2-10 names for a multi-VM plan. In multi-VM plans, each VM-specific step must include "vm":"provider:name" (or an unambiguous listed name); sleep does not need a target. steps are typed: {"op":"snapshot","name":..} | start | shutdown | pause | resume | save_state | {"op":"poweroff","force":true} | {"op":"wait_state","state":"running|poweroff|paused|saved","timeout_s":120} | {"op":"verify_state","state":..} | guest_service_start/guest_service_stop/guest_service_restart (exec) | guest_service_enable/guest_service_disable (full) | guest_package_install (full, includes an apt simulation preview) | guest_check | {"op":"sleep","seconds":n}. Guest changes require an explicit per-VM allowlist. A step may add "allow_unverified": true. on_failure: stop | restore_power. A HUMAN must approve it (vmloom plan approve <id>) before plan_apply works; you cannot approve it yourself. Suggested safe pattern: snapshot first, then the change, then wait_state/verify_state."""
         return await svc.plan_create(vm, title, steps, ttl_s, on_failure, provider)
 
     @mcp.tool(tags={"plan", "read"})
@@ -179,8 +184,26 @@ def create_server(svc: Service) -> FastMCP:
     @mcp.tool(tags={"guest", "read"})
     async def guest_inspect(vm: str, host: str | None = None, user: str | None = None, port: int | None = None,
                             provider: str | None = None) -> dict[str, Any]:
-        """Read-only look INSIDE a running Linux VM over SSH (key only, fixed commands): OS, hostname, interfaces/IPv4, routes, gateway, DNS, disks, memory, failed services, listening ports, network manager. The VM must be prepared first (see guest_prepare)."""
+        """Read-only look INSIDE a running Linux VM over SSH (key only, fixed commands): OS, hostname, interfaces/IPv4/IPv6, routes, gateway, DNS, disks, memory, failed services, listening ports, network manager. The VM must be prepared first (see guest_prepare)."""
         return await svc.guest_inspect(vm, host, user, port, provider)
+
+    @mcp.tool(tags={"guest", "read"})
+    async def guest_services(vm: str, host: str | None = None, user: str | None = None, port: int | None = None,
+                             provider: str | None = None) -> dict[str, Any]:
+        """List up to 100 systemd services in a running Linux VM using fixed, read-only SSH commands."""
+        return await svc.guest_services(vm, host, user, port, provider)
+
+    @mcp.tool(tags={"guest", "read"})
+    async def guest_service_status(vm: str, service: str, host: str | None = None, user: str | None = None,
+                                   port: int | None = None, provider: str | None = None) -> dict[str, Any]:
+        """Read the status of one service explicitly allowlisted in guest.vms.<pattern>.services."""
+        return await svc.guest_service_status(vm, service, host, user, port, provider)
+
+    @mcp.tool(tags={"guest", "read"})
+    async def guest_package_preview(vm: str, package: str, host: str | None = None, user: str | None = None,
+                                    port: int | None = None, provider: str | None = None) -> dict[str, Any]:
+        """Preview an apt installation without changing the guest. The package must be allowlisted in guest.vms.<pattern>.packages."""
+        return await svc.guest_package_preview(vm, package, host, user, port, provider)
 
     @mcp.tool(tags={"guest", "exec"})
     async def guest_probe(vm: str, kind: str, target: str, port: int | None = None, host: str | None = None,
@@ -190,7 +213,7 @@ def create_server(svc: Service) -> FastMCP:
 
     @mcp.tool(tags={"guest", "read"})
     async def guest_prepare(vm: str, user: str | None = None) -> dict[str, Any]:
-        """Instructions (for a HUMAN to run inside the VM as admin) that authorize vmloom's SSH key on a dedicated no-sudo account. Does not run anything; needs the key to exist (human runs 'vmloom guest prepare')."""
+        """Instructions (for a HUMAN to run inside the VM as admin) that authorize vmloom's SSH key on a dedicated account. With services/packages allowlisted in host config, also prints the exact narrow sudoers rule required for approved plans. Does not run anything."""
         return await svc.guest_prepare(vm, user, create_key=False)
 
     @mcp.tool(tags={"health", "read"})

@@ -14,6 +14,8 @@ from .executor import Command, Executor
 
 _HOST = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.\-]{0,251}[A-Za-z0-9])?$")
 _USER = re.compile(r"^[a-z_][a-z0-9_\-]{0,31}$")
+_SERVICE_UNIT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.@:-]{0,117}\.service$")
+_PACKAGE = re.compile(r"^[a-z0-9][a-z0-9+.-]{0,99}$")
 LOCAL_SUFFIXES = (".lan", ".local", ".internal", ".home.arpa", ".test", ".example", ".localdomain")
 
 
@@ -40,6 +42,23 @@ def is_lab_target(host: str) -> bool:
         return a.is_private or a.is_loopback or a.is_link_local
     except ValueError:
         return "." not in host or host.lower().endswith(LOCAL_SUFFIXES)
+
+
+def normalize_service_name(name: str) -> str:
+    if not isinstance(name, str) or not name.strip():
+        raise VmloomError("guest_bad_target", what="service", value=str(name)[:80])
+    unit = name.strip()
+    if not unit.endswith(".service"):
+        unit += ".service"
+    if not _SERVICE_UNIT.fullmatch(unit):
+        raise VmloomError("guest_bad_target", what="service", value=unit[:80])
+    return unit
+
+
+def normalize_package_name(name: str) -> str:
+    if not isinstance(name, str) or not _PACKAGE.fullmatch(name):
+        raise VmloomError("guest_bad_target", what="package", value=str(name)[:80])
+    return name
 
 
 # ---- fixed inspection command: one connection, sections separated by markers -------------------------------
@@ -75,9 +94,11 @@ def parse_inspect(text: str) -> dict:
 
     addrs = []
     for itf in js("addr"):
-        ips = [f'{a.get("local")}/{a.get("prefixlen")}' for a in itf.get("addr_info", []) if a.get("family") == "inet"]
+        details = itf.get("addr_info", [])
+        ipv4 = [f'{a.get("local")}/{a.get("prefixlen")}' for a in details if a.get("family") == "inet"]
+        ipv6 = [f'{a.get("local")}/{a.get("prefixlen")}' for a in details if a.get("family") == "inet6"]
         if itf.get("ifname") and itf["ifname"] != "lo":
-            addrs.append({"interface": itf["ifname"], "state": itf.get("operstate"), "ipv4": ips})
+            addrs.append({"interface": itf["ifname"], "state": itf.get("operstate"), "ipv4": ipv4, "ipv6": ipv6})
     routes = [{"dst": r.get("dst"), "gateway": r.get("gateway"), "dev": r.get("dev")} for r in js("route")]
     disks = []
     for l in sec.get("disk", [])[1:]:
@@ -110,7 +131,7 @@ class SshTarget:
             raise VmloomError("guest_bad_target", what="host", value=self.host)
         if not _USER.match(self.user):
             raise VmloomError("guest_bad_target", what="user", value=self.user)
-        if not (isinstance(self.port, int) and 1 <= self.port <= 65535):
+        if not (isinstance(self.port, int) and not isinstance(self.port, bool) and 1 <= self.port <= 65535):
             raise VmloomError("guest_bad_target", what="port", value=str(self.port))
 
 
@@ -145,22 +166,69 @@ class SshChannel:
     async def inspect(self, t: SshTarget) -> dict:
         return parse_inspect(await self.run(t, INSPECT))
 
+    async def services(self, t: SshTarget) -> dict:
+        text = await self.run(t, "systemctl list-units --type=service --all --no-legend --plain --no-pager")
+        out = []
+        for line in text.splitlines():
+            fields = line.split(None, 4)
+            if len(fields) >= 4 and fields[0].endswith(".service"):
+                out.append({"name": fields[0], "load_state": fields[1], "active_state": fields[2],
+                            "sub_state": fields[3], "description": fields[4] if len(fields) == 5 else ""})
+        return {"services": out[:100], "truncated": len(out) > 100}
+
+    async def service_status(self, t: SshTarget, service: str) -> dict:
+        unit = normalize_service_name(service)
+        text = await self.run(
+            t, f"systemctl show --no-pager --property=LoadState,ActiveState,SubState,UnitFileState --value {unit} 2>/dev/null || true"
+        )
+        states = text.splitlines()
+        if len(states) != 4 or states[0] in ("", "not-found"):
+            raise VmloomError("guest_service_unknown", service=unit)
+        return {"name": unit, "load_state": states[0], "active_state": states[1], "sub_state": states[2],
+                "enabled_state": states[3]}
+
+    async def control_service(self, t: SshTarget, service: str, action: str) -> str:
+        unit = normalize_service_name(service)
+        if action not in {"start", "stop", "restart", "enable", "disable"}:
+            raise VmloomError("guest_bad_target", what="service action", value=action)
+        return await self.run(t, f"sudo -n /usr/bin/systemctl {action} {unit}", timeout=60)
+
+    async def package_preview(self, t: SshTarget, package: str) -> dict:
+        name = normalize_package_name(package)
+        text = await self.run(t, f"apt-get -s -o Dpkg::Use-Pty=0 install -- {name}", timeout=120)
+        operations = [line.strip() for line in text.splitlines()
+                      if line.startswith(("Inst ", "Conf ", "Remv "))]
+        return {"package": name, "operations": operations[:100], "truncated": len(operations) > 100}
+
+    async def package_status(self, t: SshTarget, package: str) -> dict:
+        name = normalize_package_name(package)
+        text = await self.run(t, f"dpkg-query -W -f='${{db:Status-Status}} ${{Version}}' -- {name} 2>/dev/null || true")
+        status, _, version = text.strip().partition(" ")
+        return {"package": name, "installed": status == "installed", "version": version if status == "installed" else None}
+
+    async def install_package(self, t: SshTarget, package: str) -> str:
+        name = normalize_package_name(package)
+        return await self.run(t, f"sudo -n /usr/bin/apt-get install -y -- {name}", timeout=900)
+
     async def probe(self, t: SshTarget, kind: str, target: str, port: int | None = None, allow_public: bool = False) -> dict:
         """Run read-only network probes from the guest; targets must be lab-scoped unless explicitly allowed."""
         if not valid_host(target):
             raise VmloomError("guest_bad_target", what="target", value=target)
-        if not allow_public and not is_lab_target(target) and kind != "dns":
+        if not allow_public and not is_lab_target(target):
             raise VmloomError("guest_probe_public", target=target)
         if kind == "ping":
             cmd = f"ping -c 1 -W 2 {target} >/dev/null 2>&1 && echo OK || echo FAIL"
         elif kind == "tcp":
-            if not (isinstance(port, int) and 1 <= port <= 65535):
+            if not (isinstance(port, int) and not isinstance(port, bool) and 1 <= port <= 65535):
                 raise VmloomError("guest_bad_target", what="port", value=str(port))
             cmd = f"(timeout 5 bash -c 'exec 3<>/dev/tcp/{target}/{port}' >/dev/null 2>&1 && echo OK || echo FAIL)"
         elif kind == "dns":
             cmd = f"getent hosts {target} | head -1 || echo FAIL"
         elif kind == "http":
-            p = port if isinstance(port, int) and 1 <= port <= 65535 else 80
+            if port is not None and not (
+                    isinstance(port, int) and not isinstance(port, bool) and 1 <= port <= 65535):
+                raise VmloomError("guest_bad_target", what="port", value=str(port))
+            p = port or 80
             cmd = f"curl -sS -m 8 -o /dev/null -w '%{{http_code}}' http://{target}:{p}/ 2>&1 || echo FAIL"
         else:
             raise VmloomError("guest_bad_target", what="kind", value=kind)
@@ -176,9 +244,14 @@ class SshChannel:
                 "detail": f"HTTP {code}" if code else out, "ms": ms}
 
 
-def prepare_instructions(vm: str, public_key: str, user: str = "vmloom", lang: str = "en") -> dict:
+def prepare_instructions(vm: str, public_key: str, user: str = "vmloom", lang: str = "en",
+                         services: list[str] | None = None, packages: list[str] | None = None) -> dict:
     """Return steps for a human to enable read-only guest inspection; this function executes nothing."""
+    if not isinstance(user, str) or not _USER.fullmatch(user):
+        raise VmloomError("guest_bad_target", what="user", value=str(user)[:80])
     key = public_key.strip()
+    allowed_services = sorted({normalize_service_name(service) for service in (services or [])})
+    allowed_packages = sorted({normalize_package_name(package) for package in (packages or [])})
     restricted = f'no-port-forwarding,no-agent-forwarding,no-X11-forwarding {key}'
     steps = {
         "debian_ubuntu": [
@@ -196,12 +269,24 @@ def prepare_instructions(vm: str, public_key: str, user: str = "vmloom", lang: s
             f"sudo chown {user}:{user} /home/{user}/.ssh/authorized_keys && sudo chmod 600 /home/{user}/.ssh/authorized_keys",
         ],
     }
-    note = ("Run these commands INSIDE the VM as an administrator. They create a dedicated account with NO sudo rights "
+    note = ("Run these commands INSIDE the VM as an administrator. They create a dedicated account without general sudo rights "
             "and authorize only vmloom's public key (no password is ever used).") if lang == "en" else \
-           ("Lancez ces commandes DANS la VM, en administrateur. Elles créent un compte dédié SANS droit sudo et autorisent "
+           ("Lancez ces commandes DANS la VM, en administrateur. Elles créent un compte dédié sans droit sudo général et autorisent "
             "uniquement la clé publique de vmloom (aucun mot de passe n'est jamais utilisé).")
-    return {"vm": vm, "user": user, "note": note, "public_key": key, "steps": steps,
-            "then": f'vmloom guest check "{vm}"'}
+    result = {"vm": vm, "user": user, "note": note, "public_key": key, "steps": steps,
+              "then": f'vmloom guest check "{vm}"'}
+    if allowed_services or allowed_packages:
+        commands = [f"/usr/bin/systemctl {action} {service}"
+                    for service in allowed_services for action in ("start", "stop", "restart", "enable", "disable")]
+        commands.extend(f"/usr/bin/apt-get install -y -- {package}" for package in allowed_packages)
+        result["service_access"] = {
+            "services": allowed_services,
+            "packages": allowed_packages,
+            "sudoers_rule": f"{user} ALL=(root) NOPASSWD: " + ", ".join(commands),
+            "instructions": ("Create this exact rule with visudo in /etc/sudoers.d/vmloom-services, then validate it "
+                             "with `sudo visudo -cf /etc/sudoers.d/vmloom-services`. It grants no shell or other sudo rights."),
+        }
+    return result
 
 
 async def ensure_key(ex: Executor, key: Path, comment: str = "vmloom") -> bool:

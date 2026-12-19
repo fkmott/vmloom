@@ -423,6 +423,15 @@ _EN.update({
     "guest_probe_public": 'Probe target "{target}" is not a lab address (private IP, single-label name or .lan/.local). Set guest.allow_public_probes: true to allow it.',
     "guest_no_ip": 'No IP address found for "{vm}": the VM must be running with guest tools/agent (or give host explicitly).',
     "guest_no_ssh": "The ssh client was not found. Install OpenSSH client (Windows: optional feature; Linux: openssh-client).",
+    "guest_service_config": 'Invalid service allowlist for "{vm}": {detail}',
+    "guest_service_not_allowed": 'Service "{service}" is not allowlisted for "{vm}". Configure guest.vms.<pattern>.services first.',
+    "guest_service_unknown": 'Service "{service}" was not found or systemd did not return a readable status.',
+    "guest_service_unverified": 'Service "{service}" did not reach the expected state "{expected}" (observed "{observed}").',
+    "guest_package_not_allowed": 'Package "{package}" is not allowlisted for "{vm}". Configure guest.vms.<pattern>.packages first.',
+    "guest_package_already_installed": 'Package "{package}" is already installed on "{vm}".',
+    "guest_package_preview_empty": 'The apt simulation produced no install actions for "{package}" on "{vm}".',
+    "guest_package_preview_changed": 'The apt install preview for "{package}" on "{vm}" changed after approval. Create and approve a new plan.',
+    "guest_package_unverified": 'Package "{package}" could not be verified as installed on "{vm}" (observed: {observed}).',
 })
 _FR.update({
     "guest_no_key": "Pas encore de clé SSH vmloom ({path}). Lancez : vmloom guest prepare \"<VM>\"",
@@ -430,6 +439,15 @@ _FR.update({
     "guest_probe_public": 'La cible « {target} » n\'est pas une adresse de labo (IP privée, nom sans point ou .lan/.local). Mettez guest.allow_public_probes: true pour l\'autoriser.',
     "guest_no_ip": 'Aucune adresse IP trouvée pour « {vm} » : la VM doit tourner avec les outils/agent invités (ou donnez l\'hôte explicitement).',
     "guest_no_ssh": "Le client ssh est introuvable. Installez le client OpenSSH (Windows : fonctionnalité facultative ; Linux : openssh-client).",
+    "guest_service_config": 'Liste de services invalide pour « {vm} » : {detail}',
+    "guest_service_not_allowed": 'Le service « {service} » n\'est pas autorisé pour « {vm} ». Configurez d\'abord guest.vms.<pattern>.services.',
+    "guest_service_unknown": 'Le service « {service} » est introuvable ou systemd n\'a pas fourni son état.',
+    "guest_service_unverified": 'Le service « {service} » n\'a pas atteint l\'état attendu « {expected} » (état observé : « {observed} »).',
+    "guest_package_not_allowed": 'Le paquet « {package} » n\'est pas autorisé pour « {vm} ». Configurez d\'abord guest.vms.<pattern>.packages.',
+    "guest_package_already_installed": 'Le paquet « {package} » est déjà installé sur « {vm} ».',
+    "guest_package_preview_empty": 'La simulation apt ne prévoit aucune installation pour « {package} » sur « {vm} ».',
+    "guest_package_preview_changed": 'L\'aperçu d\'installation apt de « {package} » sur « {vm} » a changé depuis l\'approbation. Créez et approuvez un nouveau plan.',
+    "guest_package_unverified": 'L\'installation du paquet « {package} » sur « {vm} » n\'a pas pu être vérifiée (observé : {observed}).',
 })
 
 _EN.update({
